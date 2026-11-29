@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 580" width="920" height="580" role="img" aria-labelledby="t d">
+<title id="t">How the Diff Before Merge prompt runs</title>
+<desc id="d">Flow diagram. Two inputs go in: the description of a change, treated as the claim, and the diff, treated as the evidence. The prompt runs five checks: restate the claim, mark every file, find behaviour the description leaves out, match tests to changes, and mark what a revert cannot undo. It asks the reviewer up to three questions, then writes three questions for the author, one verdict, and one action to do now.</desc>
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  .s { animation: p 7.5s infinite; }
+  .s2 { animation-delay: 1.5s; } .s3 { animation-delay: 3s; } .s4 { animation-delay: 4.5s; } .s5 { animation-delay: 6s; }
+  @keyframes p { 0%, 18% { fill: #6cb6ff; } 22%, 100% { fill: #0d1218; } }
+}
+</style>
+<rect width="920" height="580" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">Diff Before Merge: the description is a claim, the diff is the evidence</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Five checks on the diff, up to three questions for you, three questions for the author</text>
+
+<rect x="30" y="100" width="250" height="84" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="132" fill="#f5b14c" font-size="17" font-weight="600">The description</text>
+<text x="48" y="156" fill="#8b98a8" font-size="14">PR title, agent summary: the claim</text>
+<rect x="30" y="204" width="250" height="84" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="48" y="236" fill="#6cb6ff" font-size="17" font-weight="600">The diff</text>
+<text x="48" y="260" fill="#8b98a8" font-size="14">every changed line: the evidence</text>
+<line x1="280" y1="142" x2="320" y2="142" stroke="#8b98a8" stroke-width="2"/><path d="M320 136 L330 142 L320 148 Z" fill="#8b98a8"/>
+<line x1="280" y1="246" x2="320" y2="246" stroke="#8b98a8" stroke-width="2"/><path d="M320 240 L330 246 L320 252 Z" fill="#8b98a8"/>
+
+<rect x="330" y="92" width="560" height="292" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="350" y="122" fill="#6cb6ff" font-size="14" font-weight="600">THE CHECKS</text>
+<text x="870" y="122" fill="#8b98a8" font-size="14" text-anchor="end">steps 2 to 8</text>
+<g font-size="15" font-weight="600" text-anchor="middle">
+<circle class="s" cx="366" cy="152" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/><text x="366" y="157" fill="#e6ebf2">1</text>
+<circle class="s s2" cx="366" cy="200" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/><text x="366" y="205" fill="#e6ebf2">2</text>
+<circle class="s s3" cx="366" cy="248" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/><text x="366" y="253" fill="#e6ebf2">3</text>
+<circle class="s s4" cx="366" cy="296" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/><text x="366" y="301" fill="#e6ebf2">4</text>
+<circle class="s s5" cx="366" cy="344" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/><text x="366" y="349" fill="#e6ebf2">5</text>
+</g>
+<text x="392" y="150" fill="#e6ebf2" font-size="16" font-weight="600">Restate the claim</text>
+<text x="392" y="170" fill="#8b98a8" font-size="14">one sentence, from the description only</text>
+<text x="392" y="198" fill="#e6ebf2" font-size="16" font-weight="600">Mark every file</text>
+<text x="392" y="218" fill="#8b98a8" font-size="14">serves the claim, supports it, or outside it</text>
+<text x="392" y="246" fill="#e6ebf2" font-size="16" font-weight="600">Find what the description leaves out</text>
+<text x="392" y="266" fill="#8b98a8" font-size="14">wider conditions, moved defaults, swallowed errors</text>
+<text x="392" y="294" fill="#e6ebf2" font-size="16" font-weight="600">Match tests to changes</text>
+<text x="392" y="314" fill="#8b98a8" font-size="14">removed or loosened tests count as findings</text>
+<text x="392" y="342" fill="#e6ebf2" font-size="16" font-weight="600">Mark what a revert cannot undo</text>
+<text x="392" y="362" fill="#8b98a8" font-size="14">migrations, deleted data, messages already sent</text>
+
+<line x1="610" y1="384" x2="610" y2="414" stroke="#8b98a8" stroke-width="2"/><path d="M616 414 L610 424 L604 414 Z" fill="#8b98a8"/>
+<rect x="330" y="424" width="560" height="100" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="350" y="455" fill="#5fd38d" font-size="17" font-weight="600">Three questions for the author, one verdict</text>
+<text x="350" y="479" fill="#8b98a8" font-size="14">each question names a file and a changed line</text>
+<text x="350" y="503" fill="#8b98a8" font-size="14">Approve, Approve after answers, or Do not merge yet</text>
+
+<rect x="30" y="424" width="250" height="100" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="455" fill="#f5b14c" font-size="17" font-weight="600">Up to 3 questions for you</text>
+<text x="48" y="479" fill="#8b98a8" font-size="14">only what the diff cannot</text>
+<text x="48" y="499" fill="#8b98a8" font-size="14">answer, one at a time</text>
+<path d="M330 338 L155 338 L155 414" fill="none" stroke="#f5b14c" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M149 414 L155 424 L161 414 Z" fill="#f5b14c"/>
+<line x1="280" y1="474" x2="320" y2="474" stroke="#f5b14c" stroke-width="2" stroke-dasharray="6 5"/><path d="M320 468 L330 474 L320 480 Z" fill="#f5b14c"/>
+<text x="890" y="556" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="end">ends with: Do this now</text>
+</g>
+</svg>

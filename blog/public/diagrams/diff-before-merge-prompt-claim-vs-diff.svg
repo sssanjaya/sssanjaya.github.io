@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" width="920" height="600" role="img" aria-labelledby="t d">
+<title id="t">The claim against the diff in the example run</title>
+<desc id="d">Side by side. Left: the agent's summary, which claims a backoff fix, an added test, and passing tests. Right: what the prompt found in the four changed files. In sender.py one line serves the claim and one line, if resp.ok, is outside it and makes every 4xx response retry. config.py is outside the claim: timeout 10 to 30 seconds, retries 3 to 8. requirements.txt is outside the claim: requests 2.31.0 to 2.32.3. In tests/test_sender.py the test test_does_not_retry_on_4xx was deleted and test_backoff_grows put in its place. Verdict: do not merge yet.</desc>
+<rect width="920" height="600" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">One sentence claimed, four files changed</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">The example run: an agent's summary on the left, what the prompt found in the diff on the right</text>
+
+<rect x="30" y="96" width="280" height="408" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="50" y="128" fill="#f5b14c" font-size="14" font-weight="600">THE CLAIM</text>
+<text x="50" y="162" fill="#e6ebf2" font-size="16" font-weight="600">"Fix retry backoff in the</text>
+<text x="50" y="184" fill="#e6ebf2" font-size="16" font-weight="600">webhook sender"</text>
+<text x="50" y="224" fill="#8b98a8" font-size="14">Replace the fixed 1 second</text>
+<text x="50" y="244" fill="#8b98a8" font-size="14">sleep with exponential backoff</text>
+<text x="50" y="264" fill="#8b98a8" font-size="14">capped at 30 seconds.</text>
+<text x="50" y="304" fill="#8b98a8" font-size="14">"Added a test."</text>
+<text x="50" y="334" fill="#8b98a8" font-size="14">"All tests pass."</text>
+<line x1="50" y1="372" x2="290" y2="372" stroke="#2a3441" stroke-width="1"/>
+<text x="50" y="404" fill="#e6ebf2" font-size="14">Diff size: 4 files,</text>
+<text x="50" y="424" fill="#e6ebf2" font-size="14">10 insertions, 10 deletions</text>
+<text x="50" y="464" fill="#8b98a8" font-size="14">Small enough to approve</text>
+<text x="50" y="484" fill="#8b98a8" font-size="14">without reading.</text>
+
+<rect x="340" y="96" width="550" height="408" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="360" y="128" fill="#6cb6ff" font-size="14" font-weight="600">WHAT IT ACTUALLY TOUCHES</text>
+
+<g font-family="ui-monospace, monospace" font-size="15" font-weight="600" fill="#e6ebf2">
+<text x="360" y="164">sender.py</text>
+<text x="360" y="268">config.py</text>
+<text x="360" y="336">requirements.txt</text>
+<text x="360" y="404">tests/test_sender.py</text>
+</g>
+<g font-size="14" font-weight="600" text-anchor="end">
+<text x="870" y="164" fill="#f5b14c">one line in, one line out</text>
+<text x="870" y="268" fill="#ff6b6b">outside the claim</text>
+<text x="870" y="336" fill="#ff6b6b">outside the claim</text>
+<text x="870" y="404" fill="#ff6b6b">a test was deleted</text>
+</g>
+<rect x="360" y="176" width="6" height="22" fill="#5fd38d"/>
+<text x="378" y="192" fill="#5fd38d" font-size="14" font-family="ui-monospace, monospace">time.sleep(min(2 ** attempt, 30))</text>
+<text x="870" y="192" fill="#8b98a8" font-size="14" text-anchor="end">the backoff fix</text>
+<rect x="360" y="206" width="6" height="22" fill="#ff6b6b"/>
+<text x="378" y="222" fill="#ff6b6b" font-size="14" font-family="ui-monospace, monospace">if resp.ok:</text>
+<text x="870" y="222" fill="#8b98a8" font-size="14" text-anchor="end">every 4xx is now retried</text>
+<line x1="360" y1="244" x2="870" y2="244" stroke="#2a3441" stroke-width="1"/>
+<text x="378" y="292" fill="#8b98a8" font-size="14">timeout 10 to 30 seconds, retries 3 to 8</text>
+<line x1="360" y1="312" x2="870" y2="312" stroke="#2a3441" stroke-width="1"/>
+<text x="378" y="360" fill="#8b98a8" font-size="14">requests 2.31.0 to 2.32.3, no reason given</text>
+<line x1="360" y1="380" x2="870" y2="380" stroke="#2a3441" stroke-width="1"/>
+<text x="378" y="430" fill="#ff6b6b" font-size="14" font-family="ui-monospace, monospace">- test_does_not_retry_on_4xx</text>
+<text x="378" y="454" fill="#5fd38d" font-size="14" font-family="ui-monospace, monospace">+ test_backoff_grows</text>
+<text x="378" y="482" fill="#8b98a8" font-size="14">the deleted test would have failed on the resp.ok change</text>
+
+<rect x="30" y="524" width="860" height="52" rx="10" fill="#141b24" stroke="#ff6b6b" stroke-width="2"/>
+<text x="50" y="556" fill="#ff6b6b" font-size="16" font-weight="600">Verdict: Do not merge yet.</text>
+<text x="870" y="556" fill="#e6ebf2" font-size="14" text-anchor="end">Three of the four files carry changes nobody requested.</text>
+</g>
+</svg>
