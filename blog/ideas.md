@@ -94,7 +94,6 @@ credentials, and anything under NDA do not belong here.
 Each bullet is one post: the title to use, then the problem it solves. The
 routine takes the top bullet, writes the post, and removes the bullet.
 
-- **Diff Before Merge: Review a Change You Did Not Write.** A prompt that walks a diff from an AI agent or a colleague: what it claims to do, what it actually touches, what is untested, and the three questions to ask before approving.
 - **Chat to Timeline: Turn an Incident Thread Into a Postmortem.** Paste a messy chat export; get a timestamped timeline, the decisions made, the open questions, and a draft summary with nothing invented.
 - **Chore to Routine: Hand a Weekly Task to a Scheduled Agent.** How-to post. Take one manual weekly chore and turn it into a Claude Code routine: the prompt, the schedule, what it may touch, and how it reports back. Run it and show the real output.
 - **Meeting to Owners: Cut a Transcript Into Decisions and Dates.** A prompt that turns a transcript or rough notes into decisions, owners, deadlines, and the things nobody agreed to own.
