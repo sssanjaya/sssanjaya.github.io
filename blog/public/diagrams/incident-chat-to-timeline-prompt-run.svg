@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 698" width="920" height="698" role="img" aria-labelledby="t d">
+<title id="t">Tagged timeline from a real run of the Chat to Timeline prompt</title>
+<desc id="d">Nine timeline lines the prompt produced from the sample incident thread, each with a time in UTC, a tag and a speaker. 14:02 alertbot SAW 5xx rate 9.4 percent. 14:11 Ines GUESSED the db pool, ruled out at 14:12. 14:15 Mira DECIDED to roll back to v411. 14:21 Mira DID the rollback. 14:24 Mira SAW still 8.7 percent 5xx. 14:29 Tomas SAW the new_tax_calc flag set to 100 percent at 13:50. 14:33 Mira DID turn the flag off. 14:36 alertbot SAW resolved at 0.3 percent. 14:44 Ines GUESSED one tax call per cart line, never tested. Durations from the first alert: 3 minutes to the first human reply, 31 minutes to the fixing action, 34 minutes to the first resolved alert.</desc>
+<rect width="920" height="698" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600" text-anchor="start">The run: a 26-message thread became a tagged timeline</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Nine of the lines the prompt wrote for the sample thread, times in UTC</text>
+<line x1="118" y1="118" x2="118" y2="470" stroke="#2a3441" stroke-width="2"/>
+<circle cx="118" cy="118" r="6" fill="#0d1218" stroke="#6cb6ff" stroke-width="2.5"/>
+<text x="96" y="123" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:02</text>
+<rect x="140" y="103" width="96" height="30" rx="6" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="188" y="123" fill="#6cb6ff" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">SAW</text>
+<text x="252" y="123" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">alertbot</text>
+<text x="336" y="123" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">5xx rate 9.4% (threshold 2%)</text>
+<circle cx="118" cy="162" r="6" fill="#0d1218" stroke="#ff6b6b" stroke-width="2.5"/>
+<text x="96" y="167" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:11</text>
+<rect x="140" y="147" width="96" height="30" rx="6" fill="#141b24" stroke="#ff6b6b" stroke-width="2"/>
+<text x="188" y="167" fill="#ff6b6b" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">GUESSED</text>
+<text x="252" y="167" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Ines</text>
+<text x="336" y="167" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">the db pool again</text>
+<rect x="742" y="148" width="148" height="28" rx="14" fill="#0d1218" stroke="#f5b14c" stroke-width="1.5"/>
+<text x="816.0" y="167" fill="#f5b14c" font-size="14" font-weight="400" text-anchor="middle">ruled out 14:12</text>
+<circle cx="118" cy="206" r="6" fill="#0d1218" stroke="#f5b14c" stroke-width="2.5"/>
+<text x="96" y="211" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:15</text>
+<rect x="140" y="191" width="96" height="30" rx="6" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="188" y="211" fill="#f5b14c" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">DECIDED</text>
+<text x="252" y="211" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Mira</text>
+<text x="336" y="211" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">rolling back to v411</text>
+<circle cx="118" cy="250" r="6" fill="#0d1218" stroke="#5fd38d" stroke-width="2.5"/>
+<text x="96" y="255" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:21</text>
+<rect x="140" y="235" width="96" height="30" rx="6" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="188" y="255" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">DID</text>
+<text x="252" y="255" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Mira</text>
+<text x="336" y="255" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">rollback done, v411 on all 6 pods</text>
+<circle cx="118" cy="294" r="6" fill="#0d1218" stroke="#6cb6ff" stroke-width="2.5"/>
+<text x="96" y="299" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:24</text>
+<rect x="140" y="279" width="96" height="30" rx="6" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="188" y="299" fill="#6cb6ff" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">SAW</text>
+<text x="252" y="299" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Mira</text>
+<text x="336" y="299" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">still 8.7% 5xx</text>
+<circle cx="118" cy="338" r="6" fill="#0d1218" stroke="#6cb6ff" stroke-width="2.5"/>
+<text x="96" y="343" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:29</text>
+<rect x="140" y="323" width="96" height="30" rx="6" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="188" y="343" fill="#6cb6ff" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">SAW</text>
+<text x="252" y="343" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Tomas</text>
+<text x="336" y="343" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">new_tax_calc set to 100% at 13:50</text>
+<circle cx="118" cy="382" r="6" fill="#0d1218" stroke="#5fd38d" stroke-width="2.5"/>
+<text x="96" y="387" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:33</text>
+<rect x="140" y="367" width="96" height="30" rx="6" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="188" y="387" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">DID</text>
+<text x="252" y="387" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Mira</text>
+<text x="336" y="387" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">flag off</text>
+<circle cx="118" cy="426" r="6" fill="#0d1218" stroke="#6cb6ff" stroke-width="2.5"/>
+<text x="96" y="431" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:36</text>
+<rect x="140" y="411" width="96" height="30" rx="6" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="188" y="431" fill="#6cb6ff" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">SAW</text>
+<text x="252" y="431" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">alertbot</text>
+<text x="336" y="431" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">RESOLVED, 5xx rate 0.3%</text>
+<circle cx="118" cy="470" r="6" fill="#0d1218" stroke="#ff6b6b" stroke-width="2.5"/>
+<text x="96" y="475" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="end" font-family="ui-monospace, monospace">14:44</text>
+<rect x="140" y="455" width="96" height="30" rx="6" fill="#141b24" stroke="#ff6b6b" stroke-width="2"/>
+<text x="188" y="475" fill="#ff6b6b" font-size="14" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">GUESSED</text>
+<text x="252" y="475" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Ines</text>
+<text x="336" y="475" fill="#e6ebf2" font-size="16" font-weight="400" text-anchor="start">one tax call per cart line</text>
+<rect x="766" y="456" width="124" height="28" rx="14" fill="#0d1218" stroke="#ff6b6b" stroke-width="1.5"/>
+<text x="828.0" y="475" fill="#ff6b6b" font-size="14" font-weight="400" text-anchor="middle">never tested</text>
+<text x="30" y="528" fill="#8b98a8" font-size="14" font-weight="600" text-anchor="start">DURATIONS, FROM THE FIRST ALERT AT 14:02</text>
+<text x="30" y="565" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">first human reply</text>
+<rect x="250" y="550" width="42.8" height="20" rx="3" fill="#6cb6ff"/>
+<text x="302.75" y="565" fill="#e6ebf2" font-size="15" font-weight="600" text-anchor="start">3 min (14:05)</text>
+<text x="30" y="599" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">fixing action (flag off)</text>
+<rect x="250" y="584" width="441.8" height="20" rx="3" fill="#5fd38d"/>
+<text x="701.75" y="599" fill="#e6ebf2" font-size="15" font-weight="600" text-anchor="start">31 min (14:33)</text>
+<text x="30" y="633" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">first RESOLVED alert</text>
+<rect x="250" y="618" width="484.5" height="20" rx="3" fill="#5fd38d"/>
+<text x="744.5" y="633" fill="#e6ebf2" font-size="15" font-weight="600" text-anchor="start">34 min (14:36)</text>
+<line x1="250" y1="542" x2="250" y2="650" stroke="#2a3441" stroke-width="2"/>
+<line x1="250.0" y1="650" x2="250.0" y2="656" stroke="#2a3441" stroke-width="2"/>
+<text x="250.0" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="middle">0</text>
+<line x1="392.5" y1="650" x2="392.5" y2="656" stroke="#2a3441" stroke-width="2"/>
+<text x="392.5" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="middle">10</text>
+<line x1="535.0" y1="650" x2="535.0" y2="656" stroke="#2a3441" stroke-width="2"/>
+<text x="535.0" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="middle">20</text>
+<line x1="677.5" y1="650" x2="677.5" y2="656" stroke="#2a3441" stroke-width="2"/>
+<text x="677.5" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="middle">30</text>
+<line x1="820.0" y1="650" x2="820.0" y2="656" stroke="#2a3441" stroke-width="2"/>
+<text x="820.0" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="middle">40</text>
+<line x1="250" y1="650" x2="820.0" y2="650" stroke="#2a3441" stroke-width="2"/>
+<text x="834.0" y="674" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">minutes</text>
+</g>
+</svg>

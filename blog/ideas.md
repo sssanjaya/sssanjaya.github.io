@@ -94,7 +94,6 @@ credentials, and anything under NDA do not belong here.
 Each bullet is one post: the title to use, then the problem it solves. The
 routine takes the top bullet, writes the post, and removes the bullet.
 
-- **Chat to Timeline: Turn an Incident Thread Into a Postmortem.** Paste a messy chat export; get a timestamped timeline, the decisions made, the open questions, and a draft summary with nothing invented.
 - **Chore to Routine: Hand a Weekly Task to a Scheduled Agent.** How-to post. Take one manual weekly chore and turn it into a Claude Code routine: the prompt, the schedule, what it may touch, and how it reports back. Run it and show the real output.
 - **Meeting to Owners: Cut a Transcript Into Decisions and Dates.** A prompt that turns a transcript or rough notes into decisions, owners, deadlines, and the things nobody agreed to own.
 - **Brief the Agent: Write a Task an AI Can Finish Without You.** A prompt that interviews you for the goal, the done-check, the limits, and the context, then writes a task brief an agent can complete without coming back with questions.
