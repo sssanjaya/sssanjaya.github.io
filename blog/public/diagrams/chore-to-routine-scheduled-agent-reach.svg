@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 520" width="920" height="520" role="img" aria-labelledby="t d">
+<title id="t">What the weekly sweep may touch</title>
+<desc id="d">Table diagram with four rows. Repositories: one repository, cloned fresh on every run, no other repository in reach. Environment: the Default environment with Limited network access, so package registries and GitHub work and other hosts are blocked. Connectors: all removed, so there are no chat, mail or ticket tools to write to. Prompt scope: the words Read only in the prompt are a request, not a lock, and the run could still push a branch; branch protection on GitHub is the lock for that.</desc>
+<rect width="920" height="520" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600" text-anchor="start">What the weekly sweep may touch</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">Three settings are locks. The fourth line is only an instruction in the prompt.</text>
+<text x="34" y="108" fill="#8b98a8" font-size="14" font-weight="600" text-anchor="start">SETTING</text>
+<text x="244" y="108" fill="#8b98a8" font-size="14" font-weight="600" text-anchor="start">CHOSEN FOR THE SWEEP</text>
+<text x="564" y="108" fill="#8b98a8" font-size="14" font-weight="600" text-anchor="start">WHAT THAT MEANS IN A RUN</text>
+<rect x="30" y="124" width="190" height="70" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="48" y="165" fill="#5fd38d" font-size="16" font-weight="600" text-anchor="start">Repositories</text>
+<line x1="220" y1="159" x2="230" y2="159" stroke="#8b98a8" stroke-width="2"/><path d="M230 153 L240 159 L230 165 Z" fill="#8b98a8"/>
+<rect x="240" y="124" width="300" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="258" y="165" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">one repository</text>
+<line x1="540" y1="159" x2="550" y2="159" stroke="#8b98a8" stroke-width="2"/><path d="M550 153 L560 159 L550 165 Z" fill="#8b98a8"/>
+<rect x="560" y="124" width="330" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="578" y="154" fill="#e6ebf2" font-size="14" font-weight="400" text-anchor="start">cloned fresh on every run,</text>
+<text x="578" y="176" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">no other repository in reach</text>
+<rect x="30" y="210" width="190" height="70" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="48" y="251" fill="#5fd38d" font-size="16" font-weight="600" text-anchor="start">Environment</text>
+<line x1="220" y1="245" x2="230" y2="245" stroke="#8b98a8" stroke-width="2"/><path d="M230 239 L240 245 L230 251 Z" fill="#8b98a8"/>
+<rect x="240" y="210" width="300" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="258" y="251" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">Default: Limited network</text>
+<line x1="540" y1="245" x2="550" y2="245" stroke="#8b98a8" stroke-width="2"/><path d="M550 239 L560 245 L550 251 Z" fill="#8b98a8"/>
+<rect x="560" y="210" width="330" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="578" y="240" fill="#e6ebf2" font-size="14" font-weight="400" text-anchor="start">package registries and GitHub</text>
+<text x="578" y="262" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">work, other hosts are blocked</text>
+<rect x="30" y="296" width="190" height="70" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="48" y="337" fill="#5fd38d" font-size="16" font-weight="600" text-anchor="start">Connectors</text>
+<line x1="220" y1="331" x2="230" y2="331" stroke="#8b98a8" stroke-width="2"/><path d="M230 325 L240 331 L230 337 Z" fill="#8b98a8"/>
+<rect x="240" y="296" width="300" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="258" y="337" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">all removed</text>
+<line x1="540" y1="331" x2="550" y2="331" stroke="#8b98a8" stroke-width="2"/><path d="M550 325 L560 331 L550 337 Z" fill="#8b98a8"/>
+<rect x="560" y="296" width="330" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="578" y="326" fill="#e6ebf2" font-size="14" font-weight="400" text-anchor="start">no chat, mail or ticket tools,</text>
+<text x="578" y="348" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">so nothing to write to</text>
+<rect x="30" y="382" width="190" height="70" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="423" fill="#f5b14c" font-size="16" font-weight="600" text-anchor="start">Prompt scope</text>
+<line x1="220" y1="417" x2="230" y2="417" stroke="#8b98a8" stroke-width="2"/><path d="M230 411 L240 417 L230 423 Z" fill="#8b98a8"/>
+<rect x="240" y="382" width="300" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="258" y="423" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">"Read only" in the prompt</text>
+<line x1="540" y1="417" x2="550" y2="417" stroke="#8b98a8" stroke-width="2"/><path d="M550 411 L560 417 L550 423 Z" fill="#8b98a8"/>
+<rect x="560" y="382" width="330" height="70" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="578" y="412" fill="#e6ebf2" font-size="14" font-weight="400" text-anchor="start">a request, not a lock: the run</text>
+<text x="578" y="434" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">could still push a branch</text>
+<line x1="30" y1="373" x2="890" y2="373" stroke="#f5b14c" stroke-width="1" stroke-dasharray="6 5"/>
+<text x="30" y="492" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">Green rows hold whatever the prompt says. For the amber row, add branch protection on GitHub.</text>
+</g>
+</svg>
