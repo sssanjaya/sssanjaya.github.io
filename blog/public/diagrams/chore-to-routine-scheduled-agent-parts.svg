@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 520" width="920" height="520" role="img" aria-labelledby="t d">
+<title id="t">The four parts of a scheduled task</title>
+<desc id="d">Flow diagram. A chore done by hand every Monday becomes a scheduled task with four parts: a prompt that says what to check and what done looks like, a weekly trigger on Monday at 09:07, a reach of one repository with Limited network access and no connectors, and a report format with the verdict on line 1. The task produces a run, a fresh clone in a cloud session with nobody watching, and each run is kept as a session under History.</desc>
+<style>@media (prefers-reduced-motion: no-preference){.s{animation:p 8s infinite}.s2{animation-delay:2s}.s3{animation-delay:4s}.s4{animation-delay:6s}@keyframes p{0%,20%{fill:#1d3550}25%,100%{fill:#0d1218}}}</style>
+<rect width="920" height="520" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600" text-anchor="start">Chore to routine: four parts, then it runs without you</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15" font-weight="400" text-anchor="start">A scheduled task is a saved prompt plus the settings that decide when it runs and what it can reach</text>
+<rect x="30" y="100" width="250" height="84" rx="10" fill="#141b24" stroke="#ff6b6b" stroke-width="2"/>
+<text x="48" y="132" fill="#e6ebf2" font-size="17" font-weight="600" text-anchor="start">The Monday chore</text>
+<text x="48" y="156" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">by hand, every single week</text>
+<line x1="280" y1="142" x2="320" y2="142" stroke="#8b98a8" stroke-width="2"/><path d="M320 136 L330 142 L320 148 Z" fill="#8b98a8"/>
+<rect x="330" y="92" width="560" height="244" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="350" y="122" fill="#6cb6ff" font-size="14" font-weight="600" text-anchor="start">THE SCHEDULED TASK</text>
+<text x="870" y="122" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="end">formerly a routine</text>
+<circle cx="366" cy="152" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2" class="s s1"/>
+<text x="366" y="157" fill="#6cb6ff" font-size="15" font-weight="600" text-anchor="middle">1</text>
+<text x="392" y="150" fill="#e6ebf2" font-size="16" font-weight="600" text-anchor="start">Prompt</text>
+<text x="392" y="170" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">what to check, and what done looks like</text>
+<circle cx="366" cy="200" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2" class="s s2"/>
+<text x="366" y="205" fill="#6cb6ff" font-size="15" font-weight="600" text-anchor="middle">2</text>
+<text x="392" y="198" fill="#e6ebf2" font-size="16" font-weight="600" text-anchor="start">Trigger</text>
+<text x="392" y="218" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">weekly, Monday 09:07</text>
+<circle cx="366" cy="248" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2" class="s s3"/>
+<text x="366" y="253" fill="#6cb6ff" font-size="15" font-weight="600" text-anchor="middle">3</text>
+<text x="392" y="246" fill="#e6ebf2" font-size="16" font-weight="600" text-anchor="start">Reach</text>
+<text x="392" y="266" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">one repository, Limited network, no connectors</text>
+<circle cx="366" cy="296" r="14" fill="#0d1218" stroke="#6cb6ff" stroke-width="2" class="s s4"/>
+<text x="366" y="301" fill="#6cb6ff" font-size="15" font-weight="600" text-anchor="middle">4</text>
+<text x="392" y="294" fill="#e6ebf2" font-size="16" font-weight="600" text-anchor="start">Report</text>
+<text x="392" y="314" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">verdict on line 1, fixed sections, one action</text>
+<line x1="610" y1="336" x2="610" y2="366" stroke="#8b98a8" stroke-width="2"/><path d="M604 366 L610 376 L616 366 Z" fill="#8b98a8"/>
+<rect x="330" y="376" width="560" height="76" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="350" y="407" fill="#5fd38d" font-size="17" font-weight="600" text-anchor="start">A run</text>
+<text x="350" y="431" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">fresh clone of the repository in a cloud session, nobody watching</text>
+<line x1="330" y1="414" x2="290" y2="414" stroke="#8b98a8" stroke-width="2"/><path d="M290 408 L280 414 L290 420 Z" fill="#8b98a8"/>
+<rect x="30" y="376" width="250" height="76" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="407" fill="#f5b14c" font-size="17" font-weight="600" text-anchor="start">History</text>
+<text x="48" y="431" fill="#8b98a8" font-size="14" font-weight="400" text-anchor="start">one session per run, kept</text>
+<text x="30" y="492" fill="#e6ebf2" font-size="15" font-weight="400" text-anchor="start">You read line 1 of the report. Open the rest only when it does not say ALL CLEAR.</text>
+</g>
+</svg>
