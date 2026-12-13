@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" width="920" height="600" role="img" aria-labelledby="t d">
+<title id="t">How the Meeting to Owners prompt runs</title>
+<desc id="d">Flow diagram. A transcript or rough notes go in. The prompt sorts what was said into three bins: decisions the group settled, actions one named person accepted, and actions nobody owns. It writes a one-page record, asks up to three questions one at a time about the costliest gaps, and ends with a follow-up message and one action to do now.</desc>
+<rect width="920" height="600" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">Meeting to Owners: from a transcript to a record you can send</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Every line of the meeting lands in one of three bins, and the third bin is the one that gets lost</text>
+
+<rect x="30" y="100" width="230" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="48" y="132" fill="#e6ebf2" font-size="17" font-weight="600">Transcript or notes</text>
+<text x="48" y="156" fill="#8b98a8" font-size="14">pasted as is, with the</text>
+<text x="48" y="176" fill="#8b98a8" font-size="14">meeting date</text>
+<line x1="260" y1="148" x2="300" y2="148" stroke="#8b98a8" stroke-width="2"/><path d="M300 142 L310 148 L300 154 Z" fill="#8b98a8"/>
+
+<rect x="310" y="92" width="580" height="268" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="330" y="122" fill="#6cb6ff" font-size="14" font-weight="600">THE SORT</text>
+<text x="870" y="122" fill="#8b98a8" font-size="14" text-anchor="end">steps 2 to 9</text>
+
+<rect x="330" y="138" width="540" height="60" rx="8" fill="#0d1218" stroke="#5fd38d" stroke-width="2"/>
+<text x="348" y="163" fill="#5fd38d" font-size="16" font-weight="600">Decision</text>
+<text x="348" y="185" fill="#8b98a8" font-size="14">the group settled it, and no objection was left unanswered</text>
+
+<rect x="330" y="210" width="540" height="60" rx="8" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/>
+<text x="348" y="235" fill="#6cb6ff" font-size="16" font-weight="600">Action</text>
+<text x="348" y="257" fill="#8b98a8" font-size="14">one named person accepted it, with the date as it was said</text>
+
+<rect x="330" y="282" width="540" height="60" rx="8" fill="#0d1218" stroke="#ff6b6b" stroke-width="2"/>
+<text x="348" y="307" fill="#ff6b6b" font-size="16" font-weight="600">Nobody owns this</text>
+<text x="348" y="329" fill="#8b98a8" font-size="14">"someone should", "we need to": everyone nodded, nobody took it</text>
+
+<line x1="600" y1="360" x2="600" y2="392" stroke="#8b98a8" stroke-width="2"/><path d="M606 392 L600 402 L594 392 Z" fill="#8b98a8"/>
+
+<rect x="310" y="402" width="580" height="80" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="330" y="434" fill="#5fd38d" font-size="17" font-weight="600">One-page record</text>
+<text x="330" y="458" fill="#8b98a8" font-size="14">every decision and action carries the speaker and a short quote</text>
+
+<line x1="310" y1="442" x2="270" y2="442" stroke="#8b98a8" stroke-width="2"/><path d="M270 448 L260 442 L270 436 Z" fill="#8b98a8"/>
+<rect x="30" y="402" width="230" height="80" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="434" fill="#f5b14c" font-size="17" font-weight="600">Up to 3 questions</text>
+<text x="48" y="458" fill="#8b98a8" font-size="14">one at a time, costliest gap first</text>
+<path d="M145 482 L145 530 L600 530 L600 494" fill="none" stroke="#f5b14c" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M594 496 L600 484 L606 496 Z" fill="#f5b14c"/>
+<text x="372" y="554" fill="#f5b14c" font-size="14" text-anchor="middle">answers folded back in, marked "confirmed after the meeting"</text>
+<text x="890" y="580" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="end">ends with: Follow-Up Message and Do This Now</text>
+</g>
+</svg>
