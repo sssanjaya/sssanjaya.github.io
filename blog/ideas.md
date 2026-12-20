@@ -94,7 +94,6 @@ credentials, and anything under NDA do not belong here.
 Each bullet is one post: the title to use, then the problem it solves. The
 routine takes the top bullet, writes the post, and removes the bullet.
 
-- **Brief the Agent: Write a Task an AI Can Finish Without You.** A prompt that interviews you for the goal, the done-check, the limits, and the context, then writes a task brief an agent can complete without coming back with questions.
 - **Codebase in an Hour: A Guided Tour for a New Joiner.** A prompt for Claude Code that maps a repo for someone new: where a request enters, the five files that matter, how to run it, and a first safe change to make.
 - **Backlog Triage: Close, Merge or Do 50 Stale Tickets.** A prompt that sorts an exported ticket list into close, merge, do this week, and ask the owner, with a one-line reason for each.
 - **CLAUDE.md From Scratch: Teach Claude Code Your Repo.** How-to post. Build a CLAUDE.md for a real repo step by step, and show the same task done before and after the file exists.
