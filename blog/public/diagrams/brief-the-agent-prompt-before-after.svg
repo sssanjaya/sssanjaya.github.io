@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" width="920" height="600" role="img" aria-labelledby="t d">
+<title id="t">The one-line task and the brief the prompt wrote from it</title>
+<desc id="d">Before and after from a real run. Before: a one-line task, move the web app off moment.js and onto date-fns, with no finish line, no limits, nothing about the invoice PDFs, and no rule for getting stuck. After: a one-page brief with seven sections. Done When holds 3 checks, Do Not holds 4 limits, What You Need to Know holds 3 facts and 4 items marked Unknown with a safe default, If You Are Blocked holds 4 rules, and Report Back holds 4 items.</desc>
+<rect width="920" height="600" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">Same task, before and after the interview</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Counts are from the run shown in this post</text>
+
+<text x="30" y="108" fill="#ff6b6b" font-size="14" font-weight="600">BEFORE: WHAT THE AGENT WOULD HAVE GOT</text>
+<rect x="30" y="122" width="330" height="96" rx="10" fill="#141b24" stroke="#ff6b6b" stroke-width="2"/>
+<text x="48" y="156" fill="#e6ebf2" font-size="15" font-family="ui-monospace, monospace">Move our web app off</text>
+<text x="48" y="180" fill="#e6ebf2" font-size="15" font-family="ui-monospace, monospace">moment.js and onto date-fns.</text>
+
+<text x="30" y="258" fill="#8b98a8" font-size="14" font-weight="600">LEFT FOR THE AGENT TO GUESS</text>
+<g font-size="15" fill="#e6ebf2">
+<path d="M34 284 l10 10 m0 -10 l-10 10" stroke="#ff6b6b" stroke-width="2.5"/><text x="58" y="295">When is it finished</text>
+<path d="M34 324 l10 10 m0 -10 l-10 10" stroke="#ff6b6b" stroke-width="2.5"/><text x="58" y="335">Which folders are off limits</text>
+<path d="M34 364 l10 10 m0 -10 l-10 10" stroke="#ff6b6b" stroke-width="2.5"/><text x="58" y="375">Why the last attempt was reverted</text>
+<path d="M34 404 l10 10 m0 -10 l-10 10" stroke="#ff6b6b" stroke-width="2.5"/><text x="58" y="415">What to do when a test keeps failing</text>
+<path d="M34 444 l10 10 m0 -10 l-10 10" stroke="#ff6b6b" stroke-width="2.5"/><text x="58" y="455">What to send back as proof</text>
+</g>
+
+<line x1="375" y1="320" x2="415" y2="320" stroke="#8b98a8" stroke-width="2"/><path d="M415 314 L425 320 L415 326 Z" fill="#8b98a8"/>
+
+<text x="440" y="108" fill="#5fd38d" font-size="14" font-weight="600">AFTER: THE ONE-PAGE BRIEF</text>
+<rect x="440" y="122" width="450" height="426" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<g font-size="16" font-weight="600">
+<text x="460" y="158" fill="#6cb6ff">Goal</text>
+<text x="460" y="214" fill="#5fd38d">Done When</text>
+<text x="460" y="270" fill="#6cb6ff">Start Here</text>
+<text x="460" y="326" fill="#ff6b6b">Do Not</text>
+<text x="460" y="382" fill="#f5b14c">What You Need to Know</text>
+<text x="460" y="438" fill="#6cb6ff">If You Are Blocked</text>
+<text x="460" y="494" fill="#6cb6ff">Report Back</text>
+</g>
+<g font-size="14" fill="#8b98a8">
+<text x="460" y="180">one pull request, reviewed on Thursday</text>
+<text x="460" y="236">3 checks the agent runs itself</text>
+<text x="460" y="292">repo, branch, and a baseline run on main</text>
+<text x="460" y="348">4 limits, snapshots and one folder among them</text>
+<text x="460" y="404">3 facts, and 4 items marked Unknown with a default</text>
+<text x="460" y="460">4 rules, with a stop after three failed attempts</text>
+<text x="460" y="516">4 items: the PR, files changed, check output, choices</text>
+</g>
+<g stroke="#2a3441" stroke-width="1">
+<line x1="460" y1="192" x2="870" y2="192"/><line x1="460" y1="248" x2="870" y2="248"/><line x1="460" y1="304" x2="870" y2="304"/><line x1="460" y1="360" x2="870" y2="360"/><line x1="460" y1="416" x2="870" y2="416"/><line x1="460" y1="472" x2="870" y2="472"/>
+</g>
+<text x="890" y="580" fill="#f5b14c" font-size="14" font-weight="600" text-anchor="end">reread found 3 places the agent would still guess</text>
+</g>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 620" width="920" height="620" role="img" aria-labelledby="t d">
+<title id="t">How the Brief the Agent prompt runs</title>
+<desc id="d">Flow diagram. A one-line task goes in. The prompt asks up to seven questions, one at a time, in four groups: the goal, the done-check, the limits, and the context. It writes a one-page task brief with seven sections, rereads it as the agent, asks up to three more questions about the points where the agent would guess, and ends with one action to do now.</desc>
+<rect width="920" height="620" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">Brief the Agent: from one line to a task an agent can finish alone</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Up to seven questions fill the four gaps an agent cannot fill by looking</text>
+
+<rect x="30" y="100" width="230" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="48" y="132" fill="#e6ebf2" font-size="17" font-weight="600">A one-line task</text>
+<text x="48" y="156" fill="#8b98a8" font-size="14">clear to you, and to</text>
+<text x="48" y="176" fill="#8b98a8" font-size="14">nobody else</text>
+<line x1="260" y1="148" x2="300" y2="148" stroke="#8b98a8" stroke-width="2"/><path d="M300 142 L310 148 L300 154 Z" fill="#8b98a8"/>
+
+<rect x="310" y="92" width="580" height="290" rx="10" fill="#141b24" stroke="#2a3441" stroke-width="2"/>
+<text x="330" y="122" fill="#6cb6ff" font-size="14" font-weight="600">THE INTERVIEW</text>
+<text x="870" y="122" fill="#8b98a8" font-size="14" text-anchor="end">steps 3 to 9, one question at a time</text>
+
+<rect x="330" y="138" width="540" height="50" rx="8" fill="#0d1218" stroke="#6cb6ff" stroke-width="2"/>
+<text x="348" y="169" fill="#6cb6ff" font-size="16" font-weight="600">Goal</text>
+<text x="470" y="169" fill="#8b98a8" font-size="14">what the result is for, and who uses it next</text>
+
+<rect x="330" y="198" width="540" height="50" rx="8" fill="#0d1218" stroke="#5fd38d" stroke-width="2"/>
+<text x="348" y="229" fill="#5fd38d" font-size="16" font-weight="600">Done-check</text>
+<text x="470" y="229" fill="#8b98a8" font-size="14">a command, a file, or a count the agent can test</text>
+
+<rect x="330" y="258" width="540" height="50" rx="8" fill="#0d1218" stroke="#ff6b6b" stroke-width="2"/>
+<text x="348" y="289" fill="#ff6b6b" font-size="16" font-weight="600">Limits</text>
+<text x="470" y="289" fill="#8b98a8" font-size="14">what it must not touch, send, spend, or delete</text>
+
+<rect x="330" y="318" width="540" height="50" rx="8" fill="#0d1218" stroke="#f5b14c" stroke-width="2"/>
+<text x="348" y="349" fill="#f5b14c" font-size="16" font-weight="600">Context</text>
+<text x="470" y="349" fill="#8b98a8" font-size="14">where it starts, what only you know, what if blocked</text>
+
+<line x1="600" y1="382" x2="600" y2="414" stroke="#8b98a8" stroke-width="2"/><path d="M606 414 L600 424 L594 414 Z" fill="#8b98a8"/>
+
+<rect x="310" y="424" width="580" height="80" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="330" y="456" fill="#5fd38d" font-size="17" font-weight="600">One-page task brief</text>
+<text x="330" y="480" fill="#8b98a8" font-size="14">seven sections, written to the agent as "you"</text>
+
+<line x1="310" y1="464" x2="270" y2="464" stroke="#8b98a8" stroke-width="2"/><path d="M270 470 L260 464 L270 458 Z" fill="#8b98a8"/>
+<rect x="30" y="424" width="230" height="80" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="456" fill="#f5b14c" font-size="17" font-weight="600">Reread as the agent</text>
+<text x="48" y="480" fill="#8b98a8" font-size="14">up to 3 places it would guess</text>
+<path d="M145 504 L145 552 L600 552 L600 516" fill="none" stroke="#f5b14c" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M594 518 L600 506 L606 518 Z" fill="#f5b14c"/>
+<text x="372" y="576" fill="#f5b14c" font-size="14" text-anchor="middle">answers folded in, or marked "Unknown" with a safe default</text>
+<text x="890" y="602" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="end">ends with: Do This Now</text>
+</g>
+</svg>
