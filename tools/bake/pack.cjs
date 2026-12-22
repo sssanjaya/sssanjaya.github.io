@@ -11,7 +11,10 @@ const sharp = require(path.join(root, "node_modules/sharp"));
   const { size, pad } = scene;
   const SRC = ["l", "r", "m", "a"];
   const ATLAS = ["room", "desk"];
-  const read = (a, s) => new Float32Array(fs.readFileSync(path.join(dir, `${ATLAS[a]}-${s}.f32`)).buffer.slice(0));
+  // Step 3's denoised copy if there is one.
+  const file = (a, s) => [".dn.f32", ".f32"].map((e) => path.join(dir, `${ATLAS[a]}-${s}${e}`)).find((f) => fs.existsSync(f));
+  const read = (a, s) => new Float32Array(fs.readFileSync(file(a, s)).buffer.slice(0));
+  const clean = file(0, "l").endsWith(".dn.f32");
   // A light blur takes the last of the path tracer's grain out. Charts are
   // padded and their edges bled outward, so it does not reach a neighbour.
   const soften = (src) => {
@@ -49,7 +52,7 @@ const sharp = require(path.join(root, "node_modules/sharp"));
   };
   const raw = ATLAS.map((_, a) => SRC.map((s) => read(a, s)));
   // The room's light is broad and soft, so it can take a second pass of blur.
-  const maps = raw.map((set, a) => set.map((m) => (a ? soften(despeckle(despeckle(m))) : soften(soften(soften(despeckle(despeckle(m))))))));
+  const maps = clean ? raw : raw.map((set, a) => set.map((m) => (a ? soften(despeckle(despeckle(m))) : soften(soften(soften(despeckle(despeckle(m))))))));
   // "1.0" in a stored lightmap: nearly the brightest texel of that source.
   const k = SRC.map((_, s) => {
     const lit = [...maps[0][s], ...maps[1][s]].filter((v) => v > 0).sort((p, q) => p - q);
@@ -64,7 +67,7 @@ const sharp = require(path.join(root, "node_modules/sharp"));
       // Square root, so the dark end keeps its steps; a little noise hides the rest.
       for (let i = 0; i < src.length; i++) px[i] = Math.max(0, Math.min(255, Math.sqrt(Math.min(src[i] / k[s], 1)) * 255 + ((i * 2654435761) % 1000) / 1000 - 0.5 + 0.5));
       const file = path.join(root, `public/lightmap/${ATLAS[a]}-${SRC[s]}.webp`);
-      await sharp(px, { raw: { width: size, height: size, channels: 1 } }).webp({ quality: 88, effort: 6 }).toFile(file);
+      await sharp(px, { raw: { width: size, height: size, channels: 1 } }).webp({ quality: 95, effort: 6 }).toFile(file);
       bytes += fs.statSync(file).size;
     }
   // Keycaps and leaves: the mean light on each instance's own little chart.
@@ -95,6 +98,8 @@ const sharp = require(path.join(root, "node_modules/sharp"));
 // Where each lit mesh's charts sit in the two lightmaps, how bright "1.0" is
 // for each light, and the light reaching each keycap and leaf.
 export const LM = {
+  /** Changes with every bake: browsers must not pair old images with a new layout. */
+  v: "${require("crypto").createHash("sha1").update(Buffer.concat(ATLAS.flatMap((n) => SRC.map((c) => fs.readFileSync(path.join(root, `public/lightmap/${n}-${c}.webp`)))))).digest("hex").slice(0, 8)}",
   size: ${size},
   /** Light per unit of stored value, for the table lamp, desk lamp, monitor and window. */
   k: ${JSON.stringify(k)},

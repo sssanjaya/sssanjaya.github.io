@@ -443,9 +443,10 @@ const hots = [
 <style>
   .rack {
     position: relative;
-    /* The desk is the page: all of the window under the top bar (60px + its border). */
-    height: calc(100svh - 61px);
-    min-height: 560px;
+    /* The desk is the page: all of the window, with the nav floating over it. */
+    --bar: 61px;
+    height: 100svh;
+    min-height: 620px;
     overflow: hidden;
     background: #0c0907;
     border-bottom: 1px solid var(--line);
@@ -504,7 +505,7 @@ const hots = [
     inset: 0;
     pointer-events: none;
     background:
-      linear-gradient(180deg, rgba(12, 9, 7, 0.45) 0%, rgba(12, 9, 7, 0) 14%),
+      linear-gradient(180deg, rgba(12, 9, 7, 0.3) 0%, rgba(12, 9, 7, 0) 22%),
       linear-gradient(0deg, rgba(12, 9, 7, 0.3) 0%, rgba(12, 9, 7, 0) 12%);
     transition: opacity 0.4s ease;
   }
@@ -521,7 +522,7 @@ const hots = [
     position: absolute;
     --edge: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter)));
     left: var(--edge);
-    top: 20px;
+    top: calc(var(--bar) + 18px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.5s ease;
@@ -734,10 +735,10 @@ const hots = [
   .sheet {
     position: absolute;
     z-index: 4;
-    top: 32px;
+    top: calc(var(--bar) + 26px);
     right: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter)));
     width: min(430px, 42%);
-    max-height: calc(100% - 100px);
+    max-height: calc(100% - var(--bar) - 100px);
     overflow-y: auto;
     padding: 26px 26px 22px;
     backdrop-filter: blur(14px);
@@ -895,11 +896,11 @@ const hots = [
 
   @media (max-width: 760px) {
     .rack {
-      min-height: 440px;
+      min-height: 536px;
     }
     /* Phones: name tag top-left, units in a swipeable strip at the bottom. */
     .ident {
-      top: 14px;
+      top: calc(var(--bar) + 8px);
     }
     .nm {
       font-size: 19px;
@@ -921,7 +922,7 @@ const hots = [
     }
     .hud {
       bottom: auto;
-      top: 14px;
+      top: calc(var(--bar) + 8px);
     }
     /* The desktop fills the stage here; the stage's button sits under its dock. */
     .using .hud,
@@ -954,13 +955,13 @@ const hots = [
   /* Where the unit row wraps to two lines, keep the sheet clear of it. */
   @media (min-width: 761px) and (max-width: 1200px) {
     .sheet {
-      max-height: calc(100% - 140px);
+      max-height: calc(100% - var(--bar) - 140px);
     }
   }
   /* The top bar wraps to two rows (96px) at this width; see TopBar.astro. */
   @media (max-width: 880px) {
     .rack {
-      height: calc(100svh - 96px);
+      --bar: 96px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

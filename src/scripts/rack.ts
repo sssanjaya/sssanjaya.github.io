@@ -146,6 +146,7 @@ export async function initRack(
   function cyl(rt: number, rb: number, h: number, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = root, seg = 48, open = false) {
     const m = new THREE.Mesh(track(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open)), mat);
     m.position.set(x, y, z);
+    m.rotation.y = Math.PI; // the seam in its light goes to the back
     parent.add(m);
     return m;
   }
@@ -217,6 +218,7 @@ export async function initRack(
   function lathe(profile: [number, number][], mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = root, seg = 56) {
     const m = new THREE.Mesh(track(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg)), mat);
     m.position.set(x, y, z);
+    m.rotation.y = Math.PI;
     parent.add(m);
     return m;
   }
@@ -293,6 +295,39 @@ export async function initRack(
     }
   });
   wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
+  /** Fine relief for a surface, from layered noise: `cell` pixels across at the coarsest. */
+  const relief = (cell: number, reps: [number, number], layers = 3) => {
+    const t = tex(512, 512, (g, w, h) => {
+      const px = g.createImageData(w, h);
+      const sum = new Float32Array(w * h);
+      for (let l = 0, amp = 1; l < layers; l++, amp *= 0.55) {
+        const n = Math.round((w / cell) * 2 ** l);
+        const grid = Float32Array.from({ length: n * n }, () => Math.random());
+        for (let y = 0; y < h; y++)
+          for (let x = 0; x < w; x++) {
+            const fx = (x / w) * n;
+            const fy = (y / h) * n;
+            const ix = Math.floor(fx);
+            const iy = Math.floor(fy);
+            const sx = (fx - ix) ** 2 * (3 - 2 * (fx - ix));
+            const sy = (fy - iy) ** 2 * (3 - 2 * (fy - iy));
+            const v = (a: number, b: number) => grid[(b % n) * n + (a % n)];
+            sum[y * w + x] += amp * ((v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy);
+          }
+      }
+      let top = 0;
+      for (const v of sum) top = Math.max(top, v);
+      sum.forEach((v, i) => {
+        px.data[4 * i] = px.data[4 * i + 1] = px.data[4 * i + 2] = (v / top) * 255;
+        px.data[4 * i + 3] = 255;
+      });
+      g.putImageData(px, 0, 0);
+    });
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(...reps);
+    return t;
+  };
   // The lamps and the monitor ride on the desk, so when it rises their light
   // on the wall goes up with it: everything above `UNDER` slides in the
   // lightmap, and the stretch is taken up below the desk, where it is dark.
@@ -300,7 +335,7 @@ export async function initRack(
   const UNDER = 0.55;
   const wall = new THREE.Mesh(
     sheet([-7, -NEAR, NEAR, 7], [0, UNDER, WALL_H], [0, 0.03, 0.97, 1], [1, 1 - UNDER / WALL_H, 0], (x, y) => [(x / 14) * 10, (y / WALL_H) * 3]),
-    track(new THREE.MeshStandardMaterial({ color: "#cdc8c1", roughness: 0.96, map: wallTex })),
+    track(new THREE.MeshStandardMaterial({ color: "#cdc8c1", roughness: 0.78, map: wallTex, bumpMap: relief(10, [4, 4.6]), bumpScale: 0.3 })),
   );
   wall.position.set(0, 0, WALL_Z);
   wall.userData.lmSize = [1560, 1250];
@@ -339,13 +374,15 @@ export async function initRack(
   let curtain: THREE.BufferGeometry | null = null;
   const CURTAIN_X = 1.39;
   const CURTAIN_H = 3.2;
-  const fold = (x: number) => Math.sin(x * 34) * 0.016 + Math.sin(x * 11 + 1) * 0.012;
+  // Gathered cloth: no two pleats the same width or depth.
+  const fold = (x: number) =>
+    Math.sin(x * 31 + 1.5 * Math.sin(x * 6.3) + 0.8 * Math.sin(x * 14.1)) * (0.021 + 0.007 * Math.sin(x * 9.7 + 2)) + Math.sin(x * 11 + 1) * 0.012;
   {
-    const cols = Array.from({ length: 121 }, (_, i) => -0.85 + (i / 120) * 1.7);
+    const cols = Array.from({ length: 241 }, (_, i) => -0.85 + (i / 240) * 1.7);
     const geo = sheet(
       cols,
       [0, UNDER, CURTAIN_H],
-      cols.map((_, i) => i / 120),
+      cols.map((_, i) => i / 240),
       [1, 1 - UNDER / CURTAIN_H, 0],
       (x, y) => [(x / 1.7 + 0.5) * 9, (y / CURTAIN_H) * 16],
     );
@@ -361,9 +398,9 @@ export async function initRack(
       }
     });
     weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-    const m = new THREE.Mesh(geo, track(new THREE.MeshStandardMaterial({ color: "#687079", map: weave, roughness: 0.97, side: THREE.DoubleSide })));
-    m.position.set(CURTAIN_X, 0, WALL_Z + 0.035);
-    m.userData.lmSize = [430, 820];
+    const m = new THREE.Mesh(geo, track(new THREE.MeshStandardMaterial({ color: "#7f8b9b", map: weave, roughness: 0.94, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.25 })));
+    m.position.set(CURTAIN_X, 0, WALL_Z + 0.058);
+    m.userData.lmSize = [470, 780];
     m.userData.lmRise = CURTAIN_H;
     m.userData.bakeRole = "curtain";
     scene.add(m);
@@ -437,17 +474,8 @@ export async function initRack(
   const MAT_T = 0.003;
   const MAT_Z = 0.145;
   {
-    const grain = tex(256, 256, (g, w, h) => {
-      g.fillStyle = "#808080";
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 6000; i++) {
-        g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.22)";
-        g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
-      }
-    });
-    grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-    grain.repeat.set(26, 26);
-    slab(0.8, 0.4, MAT_T, 0.025, track(new THREE.MeshStandardMaterial({ color: "#19221e", roughness: 0.8, bumpMap: grain, bumpScale: 0.5 })), 0, TOP + MAT_T / 2, MAT_Z, rig, 0.0008).userData.lmDensity = 1000;
+    const grain = relief(9, [14, 14], 2);
+    slab(0.8, 0.4, MAT_T, 0.025, track(new THREE.MeshStandardMaterial({ color: "#19221e", roughness: 0.52, bumpMap: grain, bumpScale: 0.9 })), 0, TOP + MAT_T / 2, MAT_Z, rig, 0.0008).userData.lmDensity = 1000;
   }
   const ON_MAT = TOP + MAT_T;
 
@@ -511,6 +539,7 @@ export async function initRack(
   const paperTex = track(new THREE.CanvasTexture(paper));
   paperTex.colorSpace = THREE.SRGBColorSpace;
   paperTex.anisotropy = maxAniso;
+  paperTex.minFilter = THREE.LinearMipmapLinearFilter; // the blurred copies are what rough surfaces reflect
   const depthTex = track(new THREE.Texture());
   const photoIn = Promise.all([
     new Promise<void>((done) => {
@@ -875,52 +904,70 @@ export async function initRack(
     cyl(0.0085, 0.0095, 0.005, white, 0, 0.034, 0, lampL, 24);
     cyl(0.006, 0.006, 0.16, white, 0, 0.112, 0, lampL, 20);
   }
-  const shadeTex = tex(1024, 256, (g, w, h) => {
-    g.fillStyle = "#f1e6cf";
-    g.fillRect(0, 0, w, h);
-    // Wide pleats, each catching the light on one side and shading the next.
-    const n = 30;
-    for (let i = 0; i < n; i++) {
-      const x0 = (i / n) * w;
-      const pw = w / n;
-      const lean = (i % 2 ? 1 : -1) * (3 + Math.random() * 5);
-      const pl = g.createLinearGradient(x0, 0, x0 + pw, 0);
-      const dark = 0.16 + Math.random() * 0.16;
-      pl.addColorStop(0, `rgba(120,78,24,${dark})`);
-      pl.addColorStop(0.25, "rgba(255,250,236,0.5)");
-      pl.addColorStop(0.7, "rgba(255,246,224,0.25)");
-      pl.addColorStop(1, `rgba(120,78,24,${dark * 0.8})`);
-      g.fillStyle = pl;
-      g.beginPath();
-      g.moveTo(x0 + lean, 0);
-      g.lineTo(x0 + pw + lean, 0);
-      g.lineTo(x0 + pw - lean, h);
-      g.lineTo(x0 - lean, h);
-      g.closePath();
-      g.fill();
-    }
-    // The bulb shows through the cloth as a brighter patch, on the side that
-    // faces the room.
-    const glow = g.createRadialGradient(w / 2, h * 0.52, 0, w / 2, h * 0.52, w * 0.2);
-    glow.addColorStop(0, "rgba(255,244,214,0.75)");
-    glow.addColorStop(0.5, "rgba(255,236,196,0.3)");
-    glow.addColorStop(1, "rgba(255,236,196,0)");
-    g.fillStyle = glow;
-    g.fillRect(0, 0, w, h);
-    // the wire rings at the top and bottom
-    g.fillStyle = "rgba(70,52,30,0.55)";
-    g.fillRect(0, 0, w, 3);
-    g.fillRect(0, h - 3, w, 3);
-  });
-  const shade = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(0.048, 0.077, 0.135, 72, 1, true)),
-    track(new THREE.MeshBasicMaterial({ map: shadeTex, side: THREE.DoubleSide, toneMapped: false })),
+  const shadeMat = track(
+    new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      uniforms: { uL: { value: 1 }, uRoom: { value: 0.2 } },
+      vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; attribute float pleat; varying float vPleat;
+        void main(){ vP = position; vPleat = pleat; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; gl_Position = projectionMatrix * m; }`,
+      // Cloth over a bulb. It is brightest where the bulb is nearest and seen
+      // most squarely; where a pleat folds back there are two layers, and
+      // less gets through. Against the light the weave shows.
+      fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vPleat; uniform float uL; uniform float uRoom;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){
+          vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+          float facing = abs(dot(n, normalize(vV)));
+          float a = atan(vP.z, vP.x);
+          vec2 w = vec2(a * 420.0, vP.y * 5200.0);
+          float weave = 0.95 + 0.05 * sin(w.x) * sin(w.y) + 0.05 * (h(vec2(floor(a * 210.0), 1.0)) - 0.5) + 0.03 * (h(vec2(floor(vP.y * 2600.0), 2.0)) - 0.5);
+          float d = length(vP - vec3(0.0, -0.006, 0.0));
+          float glow = 0.0030 / (d * d);
+          float hot = exp(-pow((vP.y + 0.004) / 0.034, 2.0)) * pow(facing, 2.5);
+          float layers = mix(0.7, 1.0, smoothstep(0.05, 0.7, vPleat));
+          float hem = smoothstep(0.0655, 0.0635, abs(vP.y));
+          float t = (0.62 + 0.42 * glow + 0.6 * hot) * layers * weave * mix(0.42, 1.0, hem);
+          if (!gl_FrontFacing) t = t * 0.7 + 0.45;
+          vec3 warm = mix(vec3(0.95, 0.5, 0.13), vec3(1.0, 0.8, 0.44), clamp(t * 0.95, 0.0, 1.0));
+          vec3 cloth = vec3(0.78, 0.72, 0.62) * uRoom * (0.55 + 0.45 * facing) * layers * weave;
+          gl_FragColor = vec4(cloth + warm * t * uL * mix(vec3(1.0, 0.55, 0.3), vec3(1.0), uL), 1.0);
+        }`,
+    }),
   );
-  // Turned so the texture's seam is at the back.
-  shade.rotation.y = Math.PI;
+  const shadeGeo = track(new THREE.CylinderGeometry(0.048, 0.077, 0.135, 432, 10, true));
+  {
+    const PLEATS = 36;
+    const p = shadeGeo.attributes.position;
+    const pleat = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const a = Math.atan2(z, x);
+      // Each fold leans over its neighbour, and none is quite regular.
+      const f = ((a / (Math.PI * 2) + 1) * PLEATS + 0.22 * Math.sin(a * 5 + y * 9) + y * 1.6) % 1;
+      const rise = f < 0.8 ? f / 0.8 : (1 - f) / 0.2;
+      pleat[i] = rise;
+      const r = Math.hypot(x, z);
+      const k = (r + (rise - 0.5) * 0.0032 * (0.6 + r * 6) - Math.cos((y / 0.0675) * 1.5) * 0.0012) / r;
+      p.setX(i, x * k);
+      p.setZ(i, z * k);
+    }
+    shadeGeo.setAttribute("pleat", new THREE.BufferAttribute(pleat, 1));
+    shadeGeo.computeVertexNormals();
+  }
+  const shade = new THREE.Mesh(shadeGeo, shadeMat);
   shade.position.set(0, 0.2045, 0);
   shade.userData.emit = "L";
   lampL.add(shade);
+  // The wire hoops it is sewn to.
+  for (const [r, y] of [[0.0497, 0.0668], [0.0794, -0.0668]]) {
+    const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.0011, 8, 72)), std("#6b5a42", 0.6));
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.y = 0.2045 + y;
+    lampL.add(hoop);
+  }
   const bulbLMat = track(new THREE.MeshBasicMaterial({ color: "#fff3d6", toneMapped: false }));
   const bulbL = new THREE.Mesh(track(new THREE.SphereGeometry(0.019, 20, 14)), bulbLMat);
   bulbL.position.set(0, 0.2, 0);
@@ -972,7 +1019,7 @@ export async function initRack(
       plant,
     );
     // Fine ribs run up the pot and stop under a plain band at the rim.
-    const potGeo = track(new THREE.CylinderGeometry(POT.r1, POT.r0, POT.h, 184, 14, true));
+    const potGeo = track(new THREE.CylinderGeometry(POT.r1, POT.r0, POT.h, 460, 14, true));
     const pp = potGeo.attributes.position;
     for (let i = 0; i < pp.count; i++) {
       const up = pp.getY(i) / POT.h + 0.5;
@@ -983,6 +1030,7 @@ export async function initRack(
     potGeo.computeVertexNormals();
     const pot = new THREE.Mesh(potGeo, glaze);
     pot.position.y = POT.y + POT.h / 2;
+    pot.rotation.y = Math.PI;
     plant.add(pot);
     cyl(POT.r1 - 0.004, POT.r0 - 0.004, POT.h - 0.004, track(new THREE.MeshStandardMaterial({ color: "#aab5b5", roughness: 0.5, side: THREE.BackSide })), 0, POT.y + POT.h / 2 + 0.002, 0, plant, 48, true);
     const rim = new THREE.Mesh(track(new THREE.TorusGeometry(POT.r1 - 0.002, 0.0023, 10, 72)), glaze);
@@ -1143,7 +1191,86 @@ export async function initRack(
     });
   });
   let legendMat: THREE.MeshBasicMaterial | null = null;
-  const caps = new THREE.InstancedMesh(track(new RoundedBoxGeometry(1, 1, 1, 3, 0.2)), std("#ffffff", 0.5), keys.length);
+  // A keycap: walls that lean in, soft shoulders and a shallow dish on top.
+  // It is a unit cube, stretched to each key; a wide key must not lean in any
+  // further than a narrow one, which the vertex shader sees to.
+  const capGeo = track(new THREE.BufferGeometry());
+  {
+    const ROUND = 36;
+    // [how far in from the edge (0..1), height, shade: the walls sit in the
+    // shadow of their neighbours]
+    const rings = [[0.0, -0.5, 0.22], [0.035, -0.2, 0.4], [0.09, 0.2, 0.72], [0.12, 0.36, 0.92], [0.155, 0.45, 1], [0.21, 0.492, 1], [0.29, 0.49, 1], [0.44, 0.45, 1], [0.64, 0.415, 1], [0.86, 0.4, 1]];
+    const SX = U - 0.0021;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const shade: number[] = [];
+    const par: number[] = [];
+    const idx: number[] = [];
+    rings.forEach(([inset, y, c], r) => {
+      // Squarer at the foot, rounder toward the dish.
+      const e = 0.3 + 0.4 * Math.min(1, inset * 1.4);
+      for (let i = 0; i < ROUND; i++) {
+        const a = ((i + 0.5) / ROUND) * Math.PI * 2;
+        const x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e * 0.5 * (1 - inset);
+        const z = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e * 0.5 * (1 - inset);
+        pos.push(x * SX, y * CAP_H, z * SX);
+        uv.push(x + 0.5, z + 0.5);
+        shade.push(c, c, c);
+        par.push(i / ROUND, r < 4 ? r * 0.02 : 0.08 + ((r - 4) / 5) * 0.92);
+        if (r) {
+          const n = (i + 1) % ROUND;
+          const p0 = (r - 1) * ROUND;
+          const p1 = r * ROUND;
+          idx.push(p0 + i, p1 + i, p0 + n, p0 + n, p1 + i, p1 + n);
+        }
+      }
+    });
+    const last = (rings.length - 1) * ROUND;
+    for (let i = 1; i < ROUND - 1; i++) idx.push(last, last + i + 1, last + i);
+    capGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    capGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    capGeo.setAttribute("color", new THREE.Float32BufferAttribute(shade, 3));
+    capGeo.setIndex(idx);
+    capGeo.computeVertexNormals();
+    // Back to a unit cube; the normals are weighted so that the instances'
+    // stretching brings them out right.
+    const n = capGeo.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * SX, n.getY(i) * CAP_H, n.getZ(i) * SX);
+    capGeo.scale(1 / SX, 1 / CAP_H, 1 / SX);
+    capGeo.attributes.normal = n;
+    capGeo.userData.lmParam = new Float32Array(par);
+  }
+  /**
+   * Keycaps and leaves carry one flat amount of light each. This gives it a
+   * direction, so their sides and curves show, and a highlight.
+   */
+  const shapeInstanced = (mat: THREE.MeshStandardMaterial, key: string, vertex: (v: string) => string = (v) => v) => {
+    mat.customProgramCacheKey = () => key;
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = vertex(shader.vertexShader);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <lights_fragment_maps>",
+        `irradiance += vec3( lightMapIntensity );
+        {
+          vec3 toLamp = normalize( ( viewMatrix * vec4( -0.45, 0.8, -0.25, 0.0 ) ).xyz );
+          irradiance *= 0.42 + 0.72 * max( 0.0, dot( normal, toLamp ) * 0.75 + 0.25 );
+          reflectedLight.directSpecular += diffuseColor.rgb * min( BRDF_GGX( toLamp, geometryViewDir, normal, material ), vec3( 1.2 ) ) * smoothstep( 0.05, 0.5, dot( normal, toLamp ) ) * 2.0;
+          radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+        }`,
+      );
+    };
+  };
+  const capMat = std("#ffffff", 0.46);
+  capMat.vertexColors = true;
+  shapeInstanced(capMat, "keycap", (v) =>
+    v
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        float wide = length(instanceMatrix[0].xyz) / ${(U - 0.0021).toFixed(5)};
+        objectNormal.x *= wide;`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.x = sign(position.x) * (0.5 - (0.5 - abs(position.x)) / wide);"),
+  );
+  shapeInstanced(leaves.material as THREE.MeshStandardMaterial, "leaf");
+  const caps = new THREE.InstancedMesh(capGeo, capMat, keys.length);
   const m4 = new THREE.Matrix4();
   // How far down each key is (0..1), what is drawn, and which are held.
   const keyDown = new Float32Array(keys.length);
@@ -1206,25 +1333,39 @@ export async function initRack(
   // The wrist rest: a soft grey cushion on a thin tray, with its yellow pull
   // tab. 355 × 84 × 19 mm.
   const REST_Z = 0.118;
-  const rest = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 40), std("#8b9097", 0.96));
+  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 260, 64), std("#8b9097", 0.92));
   {
     track(rest.geometry);
     const W = 0.351;
-    const H = 0.0165;
+    const H = 0.0172;
     const D = 0.08;
-    const pw = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e;
     const p = rest.geometry.attributes.position;
+    // Close the rows up toward the edges, where it turns down.
+    const spread = (t: number) => Math.sin((t * Math.PI) / 2) * 0.35 + t * 0.65;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      const z = p.getZ(i);
-      // A ball pushed out into a pill-cornered pillow.
-      const r = Math.hypot(x, z) || 1e-6;
-      const X = (pw(x / r, 0.2) * r ** 0.45 * W) / 2;
-      const Z = (pw(z / r, 0.42) * r ** 0.45 * D) / 2;
-      // The cover sits loose: a few soft folds across the top.
-      const fold = y > 0 ? (Math.sin(X * 58 + Math.sin(Z * 66) * 1.4) * 0.55 + Math.sin(X * 21 + 1.7) * 0.45) * 0.0012 * y : 0;
-      p.setXYZ(i, X, (pw(y, 0.7) * H) / 2 + fold, Z);
+      const u = spread(p.getX(i));
+      const v = spread(p.getY(i));
+      // A cushion with rounded ends, full in the middle and tucked in below.
+      const end = Math.max(0, 1 - Math.abs(u) ** 16) ** 0.5;
+      const X = (u * W) / 2;
+      const Z = (-v * D * (0.62 + 0.38 * end)) / 2;
+      const top = (Math.max(0, 1 - Math.abs(v) ** 3.4) * Math.max(0, 1 - Math.abs(u) ** 22)) ** 0.46;
+      // The cover sits loose. It has bunched up where wrists have pushed it:
+      // creases run out from two places, sharp near them and soft further off.
+      let fold = 0;
+      {
+        for (const [cx, cz, turn, size] of [[-0.05, 0.022, 0.4, 1], [0.046, -0.012, 2.2, 1.15], [0.128, 0.016, 1.1, 0.6], [-0.135, -0.01, 2.9, 0.55]]) {
+          const dx = X - cx;
+          const dz = (Z - cz) * 1.5;
+          const far = Math.hypot(dx, dz);
+          const a = Math.atan2(dz, dx) + turn;
+          const crease = 0.5 + 0.5 * Math.cos(a * 4 + 1.4 * Math.sin(far * 70 + a) + 0.9 * Math.sin(a * 2 + 1));
+          const near = Math.min(1, far / 0.02);
+          fold += (crease ** 1.6 - 0.42) * 0.0042 * size * Math.exp(-((far / 0.046) ** 2)) * near * near * (3 - 2 * near);
+        }
+        fold = (fold + Math.sin(X * 33 + Z * 40) * 0.0005) * Math.min(1, top * 1.3);
+      }
+      p.setXYZ(i, X, H * (top - 0.5) + fold, Z);
     }
     rest.geometry.computeVertexNormals();
     rest.position.set(0, 0.004 + H / 2, REST_Z);
@@ -1348,6 +1489,12 @@ export async function initRack(
     const g = phoneScr.getContext("2d")!;
     const w = phoneScr.width;
     const h = phoneScr.height;
+    // The glass has the frame's rounded corners.
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.beginPath();
+    g.roundRect(0, 0, w, h, 40);
+    g.clip();
     g.fillStyle = "#020203";
     g.fillRect(0, 0, w, h);
     if (phoneAwake) {
@@ -1391,13 +1538,14 @@ export async function initRack(
     g.beginPath();
     g.roundRect(w / 2 - 44, 22, 88, 26, 13);
     g.fill();
+    g.restore();
     phoneTex.needsUpdate = true;
   }
   drawPhone();
-  const phoneBody = slab(PHONE.w, PHONE.d, PHONE.t, 0.0115, std("#8b8c89", 0.34, 0.9), 0, PHONE.t / 2, 0, phone, 0.0014);
+  const phoneBody = slab(PHONE.w, PHONE.d, PHONE.t, 0.0115, std("#a5a6a4", 0.36, 0.7), 0, PHONE.t / 2, 0, phone, 0.0014);
   slab(PHONE.w - 0.0022, PHONE.d - 0.0022, 0.0006, 0.0105, std("#050506", 0.12), 0, PHONE.t + 0.0001, 0, phone, 0.0002);
   {
-    const glass = new THREE.Mesh(track(new THREE.PlaneGeometry(PHONE.w - 0.006, PHONE.d - 0.006)), track(new THREE.MeshBasicMaterial({ map: phoneTex, toneMapped: false })));
+    const glass = new THREE.Mesh(track(new THREE.PlaneGeometry(PHONE.w - 0.006, PHONE.d - 0.006)), track(new THREE.MeshBasicMaterial({ map: phoneTex, toneMapped: false, transparent: true })));
     glass.rotation.x = -Math.PI / 2;
     glass.position.y = PHONE.t + 0.00048;
     phone.add(glass);
@@ -1489,6 +1637,7 @@ export async function initRack(
     bulb.rotation.x = -Math.PI / 2;
     bulb.position.y = HEAD - 0.01;
     bulb.userData.emit = "R";
+    bulb.name = "bulb";
     head.add(bulb);
   }
   {
@@ -1540,12 +1689,52 @@ export async function initRack(
   );
   const lmSlots = lmTex.map((set) => set.map((t) => ({ value: t })));
   const lmLevel = SOURCES.map(() => ({ value: new THREE.Color(0, 0, 0) }));
-  const LM_CHUNK = THREE.ShaderChunk.lights_fragment_maps.replace(
-    "vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;",
+  // Beyond the baked light: what each surface reflects. A lightmap says how
+  // much light arrives, not from where, so on its own everything looks like
+  // chalk. The lamps' and the monitor's places are known, so three things are
+  // worked out per pixel from the baked amounts (which already carry the
+  // shadows): highlights from each lamp; the picture on the monitor mirrored
+  // in anything in front of it, sharp or smeared by how rough the surface is;
+  // and how fine grain in cloth, leather and paint catches the light.
+  const lampAt = [0, 1].map(() => ({ value: new THREE.Vector3() }));
+  const monAt = { value: new THREE.Vector3() };
+  const LM_CHUNK = `
+    vec3 wPos = vWPos;
+    vec3 wN = inverseTransformDirection( normal, viewMatrix );
+    vec3 wG = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
+    vec3 wV = normalize( cameraPosition - wPos );
     // Stored as a square root, so the dark end keeps its detail.
-    `float lmL = texture2D( tLmL, vLightMapUv ).r; float lmR = texture2D( tLmR, vLightMapUv ).r; float lmM = texture2D( tLmM, vLightMapUv ).r;
-		vec3 lightMapIrradiance = lmL * lmL * uLmL + lmR * lmR * uLmR + lmM * lmM * uLmM + lightMapTexel.r * lightMapTexel.r * uLmA;`,
-  );
+    vec4 lm = vec4( texture2D( tLmL, vLightMapUv ).r, texture2D( tLmR, vLightMapUv ).r, texture2D( tLmM, vLightMapUv ).r, texture2D( lightMap, vLightMapUv ).r );
+    lm *= lm;
+    vec3 eL = lm.x * uLmL; vec3 eR = lm.y * uLmR; vec3 eM = lm.z * uLmM; vec3 eA = lm.w * uLmA;
+    vec3 dL = normalize( uAtL - wPos ); vec3 dR = normalize( uAtR - wPos ); vec3 dM = normalize( uAtM - wPos );
+    // Light that only grazes a surface must not flare on it.
+    #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 3.0 ) ) * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
+    #define GRAIN(d) clamp( ( 0.35 + max( dot( wN, d ), 0.0 ) ) / ( 0.35 + max( dot( wG, d ), 0.0 ) ), 0.35, 1.8 )
+    eL *= GRAIN( dL ); eR *= GRAIN( dR ); eM *= GRAIN( dM );
+    irradiance += eL + eR + eM + eA;
+    {
+      // Lamps: a bulb has size, so its highlight is never tighter than it is.
+      PhysicalMaterial m2 = material;
+      m2.roughness = clamp( material.roughness + 0.02 / distance( uAtL, wPos ), 0.0, 1.0 );
+      reflectedLight.directSpecular += eL * SHINE( dL, m2 );
+      m2.roughness = clamp( material.roughness + 0.01 / distance( uAtR, wPos ), 0.0, 1.0 );
+      reflectedLight.directSpecular += eR * SHINE( dR, m2 );
+      // The monitor: follow the mirrored line of sight to the screen's plane.
+      vec3 r = reflect( -wV, wN );
+      float t = ( uAtM.z - wPos.z ) / min( r.z, -0.02 );
+      vec2 hit = ( wPos + r * t - uAtM ).xy / uScr + 0.5;
+      float cone = material.roughness * material.roughness * 1.5 * t / uScr.y + 0.012;
+      vec2 in2 = smoothstep( vec2( -cone ), vec2( cone ), hit ) * smoothstep( vec2( -cone ), vec2( cone ), 1.0 - hit );
+      float spread = 1.0 / ( 1.0 + 2.2 * cone * cone );
+      vec3 seen = textureLod( tScr, clamp( hit, 0.01, 0.99 ), log2( max( 1.0, cone * 1150.0 ) ) ).rgb;
+      float open = smoothstep( 0.0, 0.03, lm.z ) * smoothstep( 0.02, -0.12, r.z ) * step( uAtM.z, wPos.z );
+      reflectedLight.directSpecular += seen * in2.x * in2.y * spread * open * uScrLevel * EnvironmentBRDF( normal, geometryViewDir, material.specularColor, 1.0, material.roughness );
+      radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * smoothstep( 0.0, 0.06, lm.w + lm.x * 0.5 + lm.z * 0.5 + 0.02 );
+    }`;
+  const LM_HEAD =
+    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; varying vec3 vWPos;\n";
+  const scrLevel = { value: 1 };
   function bakedLight(mat: THREE.MeshStandardMaterial, atlas: number) {
     mat.lightMap = lmTex[atlas][3];
     mat.onBeforeCompile = (shader) => {
@@ -1556,9 +1745,14 @@ export async function initRack(
       shader.uniforms.uLmR = lmLevel[1];
       shader.uniforms.uLmM = lmLevel[2];
       shader.uniforms.uLmA = lmLevel[3];
-      shader.fragmentShader =
-        "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA;\n" +
-        shader.fragmentShader.replace("#include <lights_fragment_maps>", LM_CHUNK);
+      shader.uniforms.uAtL = lampAt[0];
+      shader.uniforms.uAtR = lampAt[1];
+      shader.uniforms.uAtM = monAt;
+      shader.uniforms.uScr = { value: new THREE.Vector2(SW, SH) };
+      shader.uniforms.tScr = { value: paperTex };
+      shader.uniforms.uScrLevel = scrLevel;
+      shader.vertexShader = "varying vec3 vWPos;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      shader.fragmentShader = LM_HEAD + shader.fragmentShader.replace("#include <lights_fragment_maps>", LM_CHUNK);
     };
     mat.customProgramCacheKey = () => "baked";
   }
@@ -1696,7 +1890,7 @@ export async function initRack(
               done();
             };
             img.onerror = () => done();
-            img.src = `/lightmap/${name}-${src}.webp`;
+            img.src = `/lightmap/${name}-${src}.webp?v=${LM.v}`;
           }),
       ),
     ),
@@ -1707,8 +1901,17 @@ export async function initRack(
     g.fillRect(0, 0, 1, 1);
     for (const t of lmTex.flat()) t.needsUpdate = true;
   }
+  scene.updateMatrixWorld(true);
+  const lampRest = [worldOf(lampL, 0, 0.2, 0), worldOf(lampR, headAt.x + headDir.x * HEAD, headAt.y + headDir.y * HEAD, headAt.z + headDir.z * HEAD)];
+  const monRest = screen.getWorldPosition(new THREE.Vector3());
+  /** The lights ride on the desk. */
+  function moveLights(y: number) {
+    lampRest.forEach((p, k) => lampAt[k].value.copy(p).setY(p.y + y));
+    monAt.value.copy(monRest).setY(monRest.y + y);
+  }
+  moveLights(0);
   // How bright each source is at full, and its colour.
-  const GAIN = [6.2, 440, 6, 5];
+  const GAIN = [5.4, 520, 7, 13];
   const TINT = [new THREE.Color(1, 0.7, 0.34), new THREE.Color(1, 0.71, 0.35), new THREE.Color(0.62, 0.8, 0.86), new THREE.Color(0.72, 0.8, 1)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
   // A filament coming up or dying away is orange before it is yellow.
@@ -1718,7 +1921,8 @@ export async function initRack(
   const instTint = new THREE.Color();
   /** Set the four sources' levels (0..1; the window's is the daylight). */
   function setLight(L: number, R: number, S: number, day: number) {
-    const amount = [L, R, S, 0.16 + day * 1.6];
+    // By day the lamps are the same lamps, but the eye has stopped down.
+    const amount = [L * (1 - 0.45 * day), R * (1 - 0.45 * day), S * (1 - 0.3 * day), 0.16 + day * 0.36];
     const key = amount.map((a) => a.toFixed(3)).join();
     if (key === lightSig) return;
     lightSig = key;
@@ -1742,6 +1946,9 @@ export async function initRack(
           instTint.g += c.g * amt;
           instTint.b += c.b * amt;
         }
+        // Bright light is eased off, or the lettering on pale keys washes out.
+        const ease = 1.08 / (1 + 0.42 * Math.max(instTint.r, instTint.g, instTint.b));
+        instTint.multiplyScalar(ease);
         out[3 * n] = e.base[3 * n] * instTint.r;
         out[3 * n + 1] = e.base[3 * n + 1] * instTint.g;
         out[3 * n + 2] = e.base[3 * n + 2] * instTint.b;
@@ -1823,6 +2030,8 @@ export async function initRack(
   // How far the desk has risen above sitting height.
   let rigY = 0;
   let rigT = 0;
+  let stageW = 1;
+  let stageH = 1;
   const consoleHot = hots.find((h) => h.id === "console")!;
 
   function place() {
@@ -1842,12 +2051,16 @@ export async function initRack(
       return;
     }
     const h = selected;
+    // The nav floats over the top of the stage.
+    const bar = window.innerWidth <= 880 ? 96 : 61;
+    const free0 = 1 - bar / Math.max(bar * 2, stageH);
     const p = h.pos.clone();
     p.y += rigY;
     if (h === consoleHot) {
       // Square on, with the screen filling most of the stage: the HTML
       // desktop is laid over it, so there is no panel to make room for.
-      const d = Math.max(0.45, SW / (2 * tanV * aspect * 0.9), SH / (2 * tanV * 0.84));
+      const d = Math.max(0.45, SW / (2 * tanV * aspect * 0.9), SH / (2 * tanV * 0.86 * free0));
+      p.y += (1 - free0) * d * tanV; // centred in what the nav leaves
       want.look.copy(p);
       want.pos.copy(p).addScaledVector(h.normal, d);
       return;
@@ -1867,7 +2080,7 @@ export async function initRack(
   }
 
   // ── lens ───────────────────────────────────────────────────────────────
-  // Ambient occlusion grounds every object where it meets the desk; a mild
+  // A mild
   // depth of field softens the room in close-ups only (the wide view is in
   // focus front to back, like the photographs); a little bloom lets the
   // lamps and the screen glow; a last pass darkens the corners slightly.
@@ -1933,14 +2146,20 @@ export async function initRack(
       void main(){
         vec4 c = texture2D(tDiffuse, vUv);
         vec2 d = vUv - 0.5;
-        c.rgb *= mix(1.0, 0.72, smoothstep(0.25, 0.95, dot(d, d) * 2.2));
+        c.rgb *= mix(1.0, 0.7, smoothstep(0.2, 0.95, dot(d, d) * 2.2));
+        // A print's curve: deeper shadows, cool in the dark and warm in the light.
+        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+        c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.22);
+        c.rgb += mix(vec3(-0.004, 0.0, 0.009), vec3(0.008, 0.002, -0.008), smoothstep(0.05, 0.7, l));
+        // Dither, finer than the eye can see: without it, soft light on a wall falls into bands.
+        vec2 q = gl_FragCoord.xy;
+        float n = fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))) + fract(52.9829189 * fract(dot(q + 47.0, vec2(0.06711056, 0.00583715)))) - 1.0;
+        c.rgb += n / 255.0;
         gl_FragColor = c;
       }`,
   });
   composer.addPass(lens);
 
-  let stageW = 1;
-  let stageH = 1;
   // Lowered, a step at a time, if the device cannot keep up.
   let quality = 1;
   let stillSig = "";
@@ -2243,7 +2462,6 @@ export async function initRack(
     }
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
-  const shadeMat = shade.material as THREE.MeshBasicMaterial;
   const clock = new THREE.Clock();
   let time = 0;
   let raf = 0;
@@ -2275,6 +2493,7 @@ export async function initRack(
       hangLead(rigY);
       legMid.position.y = rigY / 2;
       slideLight(rigY);
+      moveLights(rigY);
       gust = Math.min(1.2, gust + dt * 1.5);
       place();
     }
@@ -2330,7 +2549,7 @@ export async function initRack(
       cam.x -= Math.sin(e * Math.PI) * 0.1;
       cam.y += Math.sin(e * Math.PI) * 0.05;
       look.lerpVectors(peak.look, home.look, smooth(Math.min(1, t * 1.1)));
-      if (t > 0.34 && stage.dataset.act === "peak") stage.dataset.act = "desk";
+      if (t > 0.2 && stage.dataset.act === "peak") stage.dataset.act = "desk";
       if (t > 0.34) room += dt * introRate;
       if (t >= 1) introOn = false;
     } else {
@@ -2403,7 +2622,9 @@ export async function initRack(
     const R = lampRLevel;
     const S = 1;
     setLight(L, R, S, day);
-    shadeMat.color.setRGB(0.2 + 0.8 * L, 0.17 + 0.68 * L * (0.7 + 0.3 * L), 0.14 + 0.39 * L * L);
+    scene.environmentIntensity = 0.1 + 0.3 * L + 0.25 * R + day * 0.25;
+    shadeMat.uniforms.uL.value = L;
+    shadeMat.uniforms.uRoom.value = 0.05 + 0.1 * R + day * 0.45;
     bulbLMat.color.setRGB(0.16 + 1.7 * L, 0.14 + 1.2 * L * (0.5 + 0.5 * L), 0.1 + 0.5 * L * L);
     bulbRMat.color.setRGB(0.2 + 1.9 * R, 0.18 + 1.3 * R * (0.5 + 0.5 * R), 0.14 + 0.5 * R * R);
     if (!reduced && waveAt === 99 && room > 1.7) waveAt = room;
@@ -2446,7 +2667,7 @@ export async function initRack(
         const x = cp.getX(i);
         const free = 1 - 0.75 * (cp.getY(i) / CURTAIN_H); // the hem moves more than the top
         // However hard it blows, the cloth stays this side of the wall.
-        cp.setZ(i, Math.max(-0.031, fold(x) + (Math.sin(sway * 0.7 + x * 3.2) * 0.008 + Math.sin(sway * 1.9 - x * 6) * 0.006 * gust) * (1 + gust * 0.6) * free));
+        cp.setZ(i, Math.max(-0.053, fold(x) + (Math.sin(sway * 0.7 + x * 3.2) * 0.008 + Math.sin(sway * 1.9 - x * 6) * 0.006 * gust) * (1 + gust * 0.6) * free));
       }
       cp.needsUpdate = true;
     }
@@ -2487,6 +2708,32 @@ export async function initRack(
   }
   // Wait for the baked light and the photograph, but not for ever.
   await Promise.race([Promise.all([lightmapsIn, photoIn]), new Promise((done) => setTimeout(done, 6000))]);
+  // What metal and glass reflect all round: this very room, photographed once
+  // from the middle of the desk with the lamps on. The lamps' and the
+  // monitor's own reflections are done per pixel (above), so they are hidden.
+  {
+    const hide = [screen, bulbL, lampR.getObjectByName("bulb")!];
+    hide.forEach((o) => (o.visible = false));
+    const bg = scene.background;
+    scene.background = new THREE.Color("#4a423a"); // the unlit half of the room
+    setLight(1, 1, 1, 0);
+    scrLevel.value = 0;
+    shadeMat.uniforms.uL.value = 1;
+    const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+    const eye = new THREE.CubeCamera(0.03, 12, cube);
+    eye.position.set(0.05, TOP + 0.3, 0.2);
+    scene.add(eye);
+    eye.update(renderer, scene);
+    scene.remove(eye);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = track(pmrem.fromCubemap(cube.texture).texture);
+    pmrem.dispose();
+    cube.dispose();
+    scene.background = bg;
+    scrLevel.value = 1;
+    hide.forEach((o) => (o.visible = true));
+    lightSig = "";
+  }
   frame();
 
   return {
