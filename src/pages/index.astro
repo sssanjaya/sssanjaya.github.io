@@ -30,3 +30,42 @@ import Rack from "../components/Rack.astro";
     <Rack />
   </main>
 </Base>
+
+<style is:global>
+  /* The desk is the page. On it the nav has no bar of its own: it floats over
+     the top of the picture, light on dark in both themes, because the room is
+     an evening one in both. */
+  body:has(> main > .rack) > .topbar {
+    position: absolute;
+    inset: 0 0 auto;
+    --fg: #f3f5f8;
+    --fg-2: #dbe1e9;
+    --mut: #c3cbd6;
+    --dim: #a4aebb;
+    --line-2: rgba(255, 255, 255, 0.2);
+    --panel: rgba(12, 14, 18, 0.34);
+    --panel-2: rgba(255, 255, 255, 0.12);
+    --ok: #39e58c;
+    --ok-soft: rgba(57, 229, 140, 0.14);
+    --ok-line: rgba(57, 229, 140, 0.4);
+    color: var(--fg);
+    background: linear-gradient(rgba(6, 8, 12, 0.6), rgba(6, 8, 12, 0.28) 55%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 0;
+  }
+  body:has(> main > .rack) > .topbar .tbtn {
+    backdrop-filter: blur(10px);
+  }
+  body:has(> main > .rack) > .topbar kbd {
+    white-space: nowrap;
+  }
+  /* The computer on its own has a menu bar to keep clear of. */
+  body:has(> main > .rack.flat) > .topbar,
+  body:has(> main > .rack.using) > .topbar {
+    background: rgba(8, 11, 16, 0.92);
+  }
+  body:has(> main > .rack.using:not(.flat)) > .topbar {
+    background: linear-gradient(rgba(6, 8, 12, 0.6), transparent);
+  }
+</style>

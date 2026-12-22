@@ -14,8 +14,9 @@ lightmaps no longer match the scene.
 ```bash
 npm run dev                                   # serves the page; note the port
 node tools/bake/dump.cjs http://localhost:4321 /tmp/bake    # 1. scene out of the page
-python tools/bake/bake.py /tmp/bake 96                      # 2. path-trace (about 40 min on 4 cores)
-node tools/bake/pack.cjs /tmp/bake                          # 3. write the site's files
+python tools/bake/bake.py /tmp/bake 112                     # 2. path-trace (about 30 min on 4 cores)
+python tools/bake/denoise.py /tmp/bake                      # 3. take the grain out
+node tools/bake/pack.cjs /tmp/bake                          # 4. write the site's files
 ```
 
 - Step 1 needs [Playwright](https://playwright.dev) (`npm i -D playwright`, or
@@ -24,7 +25,9 @@ node tools/bake/pack.cjs /tmp/bake                          # 3. write the site'
 - Step 2 needs the `bpy` module (`pip install bpy`) or Blender's own Python.
   The second argument is samples per texel; a third picks sources (`l`, `r`,
   `m`, `a`) to re-bake only some.
-- Step 3 writes `public/lightmap/*.webp` and `src/data/lightmap.ts` (where
+- Step 3 needs `pip install oidn tbb` (Intel Open Image Denoise). With it a bake
+  at 4 samples, a minute or two, is good enough to judge changes by.
+- Step 4 writes `public/lightmap/*.webp` and `src/data/lightmap.ts` (where
   each mesh's charts are, and the light on each keycap and leaf). Commit both.
 
 How bright and what colour each source is in the page is set in `rack.ts`

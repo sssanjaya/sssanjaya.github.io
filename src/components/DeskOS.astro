@@ -1342,8 +1342,9 @@ const icon: Record<string, string> = {
 
   /* No 3D behind it: the desktop fills the stage and carries the wallpaper. */
   .os.full {
+    top: var(--bar, 0px);
     width: 100%;
-    height: 100%;
+    height: calc(100% - var(--bar, 0px));
     font-size: 14px;
     background: #16202e;
   }

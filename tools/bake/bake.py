@@ -145,6 +145,30 @@ me.from_pydata([(0.75, -(WALL_Z + 0.004), 0.9), (2.1, -(WALL_Z + 0.004), 0.9), (
 me.materials.append(material(("emit", "A"), (0.8, 0.8, 0.8, 1), emit="A"))
 scene.collection.objects.link(bpy.data.objects.new("window", me))
 
+# Its light falls off toward the frame, or the cloth in front shows a hard edge.
+for m in [mats[("emit", "A")]]:
+    nt = m.node_tree
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    last = None
+    for axis, a, b in ((0, 0.75, 1.25), (0, 2.1, 1.7), (2, 0.9, 1.45), (2, 2.3, 1.9)):
+        r = nt.nodes.new("ShaderNodeMapRange")
+        r.interpolation_type = "SMOOTHSTEP"
+        r.inputs[1].default_value, r.inputs[2].default_value = min(a, b), max(a, b)
+        r.inputs[3].default_value, r.inputs[4].default_value = (0, 1) if a < b else (1, 0)
+        nt.links.new(sep.outputs[axis], r.inputs[0])
+        if last is None:
+            last = r.outputs[0]
+        else:
+            mul = nt.nodes.new("ShaderNodeMath")
+            mul.operation = "MULTIPLY"
+            nt.links.new(last, mul.inputs[0])
+            nt.links.new(r.outputs[0], mul.inputs[1])
+            last = mul.outputs[0]
+    for e in [n for n in nt.nodes if n.type == "EMISSION"]:
+        nt.links.new(last, e.inputs[0])
+
 STRENGTH = {"L": 1.0, "Lbulb": 14.0, "R": 1.0, "M": 1.0, "A": 1.0}
 
 def light(source):
@@ -155,7 +179,7 @@ def light(source):
         if src[0] == source:
             for e in [n for n in m.node_tree.nodes if n.type == "EMISSION"]:
                 e.inputs[1].default_value = STRENGTH[src]
-    sky.inputs[1].default_value = 0.04 if source == "A" else 0
+    sky.inputs[1].default_value = 0.13 if source == "A" else 0
     for mix in curtain_mix:
         mix.inputs[0].default_value = 0.4 if source == "A" else 0.0
 
