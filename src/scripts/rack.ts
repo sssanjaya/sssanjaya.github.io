@@ -183,6 +183,19 @@ export async function initRack(
     parent.add(m);
     return m;
   }
+  /** An outline (which may have holes) laid flat and given a height, its edges softened. */
+  function plate(shape: THREE.Shape, h: number, bevel: number, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = root, flat = true) {
+    const geo = track(new THREE.ExtrudeGeometry(shape, { depth: h - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 14 }));
+    geo.userData.lm = "slab";
+    if (flat) {
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, bevel - h / 2, 0);
+    } else geo.translate(0, 0, bevel - h);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
   /**
    * A flat sheet in the xy plane with vertices at the given xs and ys. `uv`
    * places its texture; `pu` and `pv` (one per x, one per y) say where each
@@ -472,7 +485,7 @@ export async function initRack(
 
   // Desk mat: dark green leather, 80 × 40 cm.
   const MAT_T = 0.003;
-  const MAT_Z = 0.145;
+  const MAT_Z = 0.158;
   {
     const grain = relief(9, [14, 14], 2);
     slab(0.8, 0.4, MAT_T, 0.025, track(new THREE.MeshStandardMaterial({ color: "#19221e", roughness: 0.52, bumpMap: grain, bumpScale: 0.9 })), 0, TOP + MAT_T / 2, MAT_Z, rig, 0.0008).userData.lmDensity = 1000;
@@ -487,8 +500,8 @@ export async function initRack(
   const mon = new THREE.Group();
   mon.position.set(0, TOP, -0.25);
   rig.add(mon);
-  const silver = std("#c9ccd0", 0.36, 0.85);
-  const charcoal = std("#3c3d3f", 0.5, 0.15);
+  const silver = std("#d4d6d9", 0.4, 0.5);
+  const charcoal = std("#343537", 0.42, 0.25);
   const PANEL_Y = 0.155; // bottom edge of the panel above the desk
   const BEZEL = 0.0086;
   const CHIN = 0.0235;
@@ -503,7 +516,8 @@ export async function initRack(
   // The column, with its cable ring, and the short neck to the back of the panel.
   const COL_H = PANEL_Y + PH * 0.5;
   cyl(0.024, 0.024, COL_H, silver, 0, COL_H / 2 + 0.007, COL_Z, mon);
-  cyl(0.0262, 0.0262, 0.016, std("#77797d", 0.5, 0.3), 0, 0.05, COL_Z, mon);
+  // Its cable ring has slid to the foot of the column, as on the desk.
+  lathe([[0.0243, 0], [0.0268, 0.0006], [0.0272, 0.002], [0.0272, 0.0125], [0.0266, 0.014], [0.0243, 0.0146]], std("#232426", 0.5, 0.2), 0, 0.0232, COL_Z, mon);
   rbox(0.07, 0.07, 0.05, 0.012, silver, 0, PANEL_Y + PH * 0.42, COL_Z + 0.03, mon);
   // The back shell is silver and bulges at the middle; the edge band is charcoal.
   {
@@ -514,10 +528,48 @@ export async function initRack(
     back.userData.lmDensity = 300;
     mon.add(back);
   }
-  const monBody = rbox(PW, PH, 0.019, 0.004, charcoal, 0, PANEL_Y + PH / 2, PANEL_Z - 0.0095, mon);
+  const monBody = rbox(PW - 0.001, PH - 0.001, 0.0175, 0.004, charcoal, 0, PANEL_Y + PH / 2, PANEL_Z - 0.0105, mon);
   monBody.userData.lmDensity = 500;
-  // Thin black border round the glass; the chin under it stays charcoal.
-  box(PW - 0.003, SH + BEZEL + 0.002, 0.0006, std("#08090a", 0.35), 0, SCY + (BEZEL - 0.002) / 2, PANEL_Z + 0.0001, mon).userData.lmDensity = 250;
+  // The front is a frame standing a hair proud of the panel, so the screen
+  // sits in it. The black strip round the picture is part of the panel.
+  {
+    const frame = roundRect(new THREE.Shape(), PW / 2 - 0.0006, PH / 2 - 0.0006, 0.0042);
+    const hole = roundRect(new THREE.Path(), PW / 2 - 0.0016, (PH - CHIN - 0.001) / 2, 0.0024);
+    const up = (CHIN - 0.0034) / 2; // the chin is deeper than the other three sides
+    hole.curves.forEach((c) => {
+      const l = c as THREE.LineCurve & THREE.EllipseCurve;
+      if (l.v1) {
+        l.v1.y += up;
+        l.v2.y += up;
+      } else l.aY += up;
+    });
+    frame.holes.push(hole);
+    plate(frame, 0.0034, 0.0006, charcoal, 0, PANEL_Y + PH / 2, PANEL_Z + 0.0012, mon, false).userData.lmDensity = 700;
+    box(PW - 0.003, SH + BEZEL + 0.005, 0.0006, std("#060607", 0.22), 0, SCY + (BEZEL - 0.004) / 2, PANEL_Z - 0.0006, mon).userData.lmDensity = 250;
+    // Along the bottom runs a separate lip, tilted back; it catches the lamps.
+    const lip = rbox(PW - 0.0004, 0.0075, 0.0095, 0.0016, std("#5d5d61", 0.36, 0.35), 0, PANEL_Y + 0.0032, PANEL_Z - 0.0022, mon);
+    lip.rotation.x = 0.3;
+    lip.userData.lmDensity = 700;
+    // The maker's name, black on charcoal: seen only when the light is right.
+    const name = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.03, 0.0075)),
+      track(
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          map: tex(256, 64, (g, w, h) => {
+            g.fillStyle = "rgba(120,122,126,0.5)";
+            g.font = `700 50px ${DISPLAY}`;
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText("BenQ", w / 2, h / 2 + 3);
+          }),
+        }),
+      ),
+    );
+    name.position.set(0, PANEL_Y + 0.0145, PANEL_Z + 0.0014);
+    mon.add(name);
+  }
   // Under the chin: the joystick, the power button (lit) and a dongle.
   rbox(0.009, 0.005, 0.009, 0.002, std("#141517", 0.5), 0, PANEL_Y - 0.0025, PANEL_Z - 0.008, mon);
   cyl(0.004, 0.004, 0.003, track(new THREE.MeshBasicMaterial({ color: "#eef4ff", toneMapped: false })), 0.035, PANEL_Y - 0.0015, PANEL_Z - 0.008, mon, 16);
@@ -564,7 +616,7 @@ export async function initRack(
   ]);
   const screenMat = track(livingPhoto(paperTex, depthTex, scrTex));
   const screen = new THREE.Mesh(track(new THREE.PlaneGeometry(SW, SH)), screenMat);
-  screen.position.set(0, SCY, PANEL_Z + 0.0006);
+  screen.position.set(0, SCY, PANEL_Z - 0.0002);
   mon.add(screen);
   screen.userData.emit = "M";
   markHot(monBody, "console");
@@ -589,7 +641,7 @@ export async function initRack(
         }),
       ),
     );
-    sheen.position.set(0, SCY, PANEL_Z + 0.001);
+    sheen.position.set(0, SCY, PANEL_Z + 0.0001);
     mon.add(sheen);
   }
 
@@ -835,24 +887,101 @@ export async function initRack(
 
   // The laptop docked on the monitor's base, lid shut, and the two display
   // leads running from it to the other laptop.
+  /** The mark on the lid, set in polished metal. */
+  function lidMark(size: number, mat: THREE.Material, parent: THREE.Object3D, y: number) {
+    const body: [number, number, number, number, number, number][] = [
+      [11.204, 6.896, 9.737, 5.818, 8.192, 5.856],
+      [6.152, 5.883, 4.282, 7.039, 3.231, 8.87],
+      [1.114, 12.545, 2.685, 17.973, 4.75, 20.96],
+      [5.763, 22.414, 6.958, 24.05, 8.542, 23.999],
+      [10.062, 23.934, 10.632, 23.012, 12.477, 23.012],
+      [14.308, 23.012, 14.827, 23.999, 16.437, 23.96],
+      [18.074, 23.934, 19.113, 22.48, 20.113, 21.012],
+      [21.269, 19.324, 21.749, 17.687, 21.775, 17.597],
+      [21.736, 17.584, 18.593, 16.376, 18.555, 12.74],
+      [18.529, 9.7, 21.035, 8.246, 21.152, 8.181],
+      [19.723, 6.091, 17.529, 5.857, 16.762, 5.805],
+      [14.762, 5.649, 13.087, 6.896, 12.152, 6.896],
+    ];
+    const leaf: typeof body = [
+      [16.373, 2.818, 16.93, 1.403, 16.775, 0],
+      [15.568, 0.052, 14.113, 0.805, 13.243, 1.818],
+      [12.463, 2.714, 11.789, 4.156, 11.97, 5.532],
+      [13.308, 5.636, 14.685, 4.844, 15.53, 3.83],
+    ];
+    const k = size / 24;
+    const X = (v: number) => (v - 12) * k;
+    const Y = (v: number) => (v - 12) * k; // its top toward the lid's front edge, as on the real one
+    for (const [start, path] of [[[12.152, 6.896], body], [[15.53, 3.83], leaf]] as [number[], typeof body][]) {
+      const sh = new THREE.Shape();
+      sh.moveTo(X(start[0]), Y(start[1]));
+      for (const c of path) sh.bezierCurveTo(X(c[0]), Y(c[1]), X(c[2]), Y(c[3]), X(c[4]), Y(c[5]));
+      const geo = track(new THREE.ShapeGeometry(sh, 10));
+      const at = geo.attributes.position;
+      geo.userData.lmParam = Float32Array.from({ length: at.count * 2 }, (_, i) => (i % 2 ? at.getY(i >> 1) : at.getX(i >> 1)) / size + 0.5);
+      // The outline was drawn with y pointing down: turn the faces up.
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = y;
+      parent.add(m);
+    }
+  }
+  /** Bead-blasted aluminium: a very fine, even grain. */
+  const blasted = relief(5, [30, 30], 2);
+  const alloy = (color: string, rough: number) => {
+    const m = std(color, rough, 0.78);
+    m.bumpMap = blasted;
+    m.bumpScale = 0.12;
+    return m;
+  };
+  /**
+   * A closed MacBook: a base with a soft underside standing on four feet, a
+   * hairline of shadow, and a thin lid; the finger notch in front, the hinge
+   * behind and the sockets in its sides.
+   */
+  function macbook(w: number, d: number, h: number, r: number, metal: THREE.Material, mark: THREE.Material, parent: THREE.Object3D) {
+    const black = std("#08080a", 0.5);
+    const FOOT = 0.0011;
+    const lidH = 0.0036;
+    const baseH = h - lidH - 0.0004 - FOOT;
+    const base = slab(w, d, baseH, r, metal, 0, FOOT + baseH / 2, 0, parent, 0.0024);
+    slab(w - 0.0022, d - 0.0022, 0.0008, r - 0.001, black, 0, FOOT + baseH + 0.0002, 0, parent, 0.0002);
+    const lid = slab(w, d, lidH, r, metal, 0, h - lidH / 2, 0, parent, 0.00085);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(0.0065, 0.006, FOOT * 2, black, sx * (w / 2 - 0.028), FOOT, sz * (d / 2 - 0.026), parent, 20);
+    rbox(0.05, 0.0013, 0.0022, 0.0006, black, 0, FOOT + baseH - 0.0004, d / 2 - 0.0009, parent);
+    rbox(w * 0.76, 0.0024, 0.002, 0.0008, black, 0, FOOT + baseH, -d / 2 + 0.0009, parent);
+    for (const [sx, z, len] of [[-1, -0.052, 0.013], [-1, -0.03, 0.0085], [-1, -0.013, 0.0085], [1, -0.05, 0.014], [1, -0.024, 0.0085]]) {
+      rbox(0.0012, 0.0026, len, 0.0006, black, sx * (w / 2 - 0.00035), FOOT + baseH * 0.52, z - d * 0.12, parent);
+    }
+    lidMark(0.034, mark, parent, h + 0.00006);
+    return [base, lid];
+  }
+  // The space-black 14-inch Pro docked on the monitor's base, lid shut.
   const DOCK = { x: 0, y: TOP + 0.0072, z: -0.171 };
-  const dockLap = slab(0.3126, 0.2212, 0.0155, 0.012, std("#2a2b2e", 0.42, 0.7), DOCK.x, DOCK.y + 0.00775, DOCK.z, rig, 0.0018);
-  box(0.3, 0.0006, 0.0006, std("#101112", 0.6), DOCK.x, DOCK.y + 0.0105, DOCK.z + 0.1107);
-  markHot(dockLap, "console");
   {
-    const cable = std("#111214", 0.55);
-    for (const dz of [0, 0.022]) {
+    const pro = new THREE.Group();
+    pro.position.set(DOCK.x, DOCK.y, DOCK.z);
+    rig.add(pro);
+    const mark = std("#5a5b60", 0.12, 0.9);
+    macbook(0.3126, 0.2212, 0.0155, 0.0135, alloy("#43444a", 0.38), mark, pro).forEach((m) => markHot(m, "console"));
+    // Two leads rise out of its right side and drop to the other laptop.
+    const cable = std("#0e0f10", 0.48);
+    for (const [dz, up] of [[0, 0.031], [0.021, 0.024]]) {
       tube(
         [
-          [0.157, DOCK.y + 0.006, -0.262 + dz],
-          [0.178, DOCK.y + 0.012, -0.275 + dz],
-          [0.205, TOP + 0.012, -0.268 + dz],
-          [0.226, TOP + 0.006, -0.25 + dz],
-          [0.238, TOP + 0.0055, -0.236 + dz],
+          [0.163, DOCK.y + 0.0078, -0.262 + dz],
+          [0.1705, DOCK.y + up * 0.72, -0.258 + dz],
+          [0.179, DOCK.y + up, -0.251 + dz],
+          [0.1885, DOCK.y + up * 0.62, -0.243 + dz],
+          [0.196, TOP + 0.0088, -0.2365 + dz * 0.97],
+          [0.206, TOP + 0.006, -0.234 + dz * 0.95],
         ],
-        0.0024,
+        0.0022,
         cable,
+        rig,
+        72,
       );
+      rbox(0.012, 0.0062, 0.0095, 0.0022, cable, 0.159, DOCK.y + 0.0078, -0.262 + dz);
     }
   }
 
@@ -979,6 +1108,7 @@ export async function initRack(
   // A small rosette, just showing over the rim of a ribbed grey-blue pot on
   // its saucer.
   let leaves!: THREE.InstancedMesh;
+  let pebbles!: THREE.InstancedMesh;
   const leafRest: { p: THREE.Vector3; rx: number; ry: number; s: number; inward: number }[] = [];
   const leafAt = new THREE.Object3D();
   leafAt.rotation.order = "YXZ";
@@ -1000,17 +1130,21 @@ export async function initRack(
   plant.position.set(-0.335, TOP, -0.285);
   rig.add(plant);
   {
-    const glaze = std("#b9c4c4", 0.46);
-    const POT = { r0: 0.0345, r1: 0.0425, h: 0.078, y: 0.005 };
+    const glaze = std("#9aa79f", 0.5);
+    const POT = { r0: 0.0375, r1: 0.0425, h: 0.078, y: 0.0045 };
     lathe(
       [
         [0, 0],
-        [0.04, 0],
-        [0.0455, 0.003],
-        [0.0465, 0.0075],
-        [0.044, 0.0082],
-        [0.039, 0.005],
-        [0, 0.005],
+        [0.036, 0],
+        [0.0415, 0.0014],
+        [0.0465, 0.0056],
+        [0.0488, 0.0108],
+        [0.0492, 0.0128],
+        [0.0482, 0.0134],
+        [0.0471, 0.0122],
+        [0.0445, 0.0068],
+        [0.04, 0.0045],
+        [0, 0.0045],
       ],
       glaze,
       0,
@@ -1019,11 +1153,11 @@ export async function initRack(
       plant,
     );
     // Fine ribs run up the pot and stop under a plain band at the rim.
-    const potGeo = track(new THREE.CylinderGeometry(POT.r1, POT.r0, POT.h, 460, 14, true));
+    const potGeo = track(new THREE.CylinderGeometry(POT.r1, POT.r0, POT.h, 560, 16, true));
     const pp = potGeo.attributes.position;
     for (let i = 0; i < pp.count; i++) {
       const up = pp.getY(i) / POT.h + 0.5;
-      const rib = Math.cos(Math.atan2(pp.getZ(i), pp.getX(i)) * 46) * 0.012 * (up < 0.86 ? 1 : 0);
+      const rib = Math.cos(Math.atan2(pp.getZ(i), pp.getX(i)) * 56) * 0.0115 * THREE.MathUtils.smoothstep(0.92 - up, 0, 0.05);
       pp.setX(i, pp.getX(i) * (1 + rib));
       pp.setZ(i, pp.getZ(i) * (1 + rib));
     }
@@ -1041,7 +1175,7 @@ export async function initRack(
     // soil
     const SOIL = POT.y + POT.h - 0.009;
     const soil = new THREE.Mesh(
-      track(new THREE.CircleGeometry(POT.r1 - 0.0045, 40)),
+      track(new THREE.RingGeometry(0.00005, POT.r1 - 0.0045, 72, 22)),
       track(
         new THREE.MeshStandardMaterial({
           userData: { bake: "#2a211b" },
@@ -1059,46 +1193,106 @@ export async function initRack(
     );
     soil.rotation.x = -Math.PI / 2;
     soil.position.y = SOIL;
+    {
+      const p = soil.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i) * 1000;
+        const y = p.getY(i) * 1000;
+        const lump = Math.sin(x * 0.55 + 1.3 * Math.sin(y * 0.4)) * Math.sin(y * 0.62 + 1.1 * Math.sin(x * 0.35)) + 0.6 * Math.sin(x * 1.3 + y * 0.9) * Math.sin(y * 1.5 - x * 0.5);
+        p.setZ(i, lump * 0.0011 + 0.002 * Math.exp(-((x + 9) ** 2 + y * y) / 90));
+      }
+      soil.geometry.computeVertexNormals();
+    }
+    // Crumbs of compost, bark and a few pale grains of perlite.
+    {
+      const N = 120;
+      pebbles = new THREE.InstancedMesh(track(new THREE.IcosahedronGeometry(1, 1)), std("#ffffff", 0.95), N);
+      const o = new THREE.Object3D();
+      const c = new THREE.Color();
+      // A fixed scatter: the bake has to find them where the page puts them.
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      for (let i = 0; i < N; i++) {
+        const a = rnd() * Math.PI * 2;
+        const q = Math.sqrt(rnd()) * (POT.r1 - 0.007);
+        const size = 0.0006 + rnd() ** 3 * 0.0021;
+        o.position.set(Math.cos(a) * q, SOIL + size * 0.35, Math.sin(a) * q);
+        o.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+        o.scale.set(size * (0.8 + rnd() * 0.6), size * (0.6 + rnd() * 0.4), size * (0.8 + rnd() * 0.8));
+        o.updateMatrix();
+        pebbles.setMatrixAt(i, o.matrix);
+        const kind = rnd();
+        pebbles.setColorAt(i, kind > 0.93 ? c.set("#c9c2b4") : c.setHSL(0.05 + rnd() * 0.03, 0.28 + rnd() * 0.2, 0.09 + rnd() * 0.12));
+      }
+      plant.add(track(pebbles));
+    }
     plant.add(soil);
-    // The leaves: plump, pointed, a little flattened, in two small rosettes.
-    const leafGeo = track(
-      new THREE.LatheGeometry(
-        [
-          [0, 0],
-          [0.0021, 0.0015],
-          [0.0042, 0.006],
-          [0.005, 0.0115],
-          [0.0043, 0.0165],
-          [0.0024, 0.0205],
-          [0, 0.0225],
-        ].map(([r, y]) => new THREE.Vector2(r, y)),
-        14,
-      ),
-    );
-    leafGeo.scale(1, 1, 0.42);
-    const rosettes = [
-      { x: -0.007, z: 0.003, n: 15, size: 1, lean: 0.12 },
-      { x: 0.014, z: -0.008, n: 9, size: 0.68, lean: -0.2 },
-    ];
-    leaves = new THREE.InstancedMesh(leafGeo, std("#ffffff", 0.48), rosettes.reduce((a, r) => a + r.n, 0));
+    // The leaves: broad, spoon-shaped and cupped, thick through the middle,
+    // with a small point at the tip; pale where they join, flushed at the rim.
+    const leafGeo = track(new THREE.BufferGeometry());
+    {
+      const LONG = 20;
+      const ROUND = 20;
+      const pos: number[] = [];
+      const col: number[] = [];
+      const par: number[] = [];
+      const idx: number[] = [];
+      for (let j = 0; j <= LONG; j++) {
+        const t = j / LONG;
+        const w = 0.0078 * (0.3 + 0.7 * THREE.MathUtils.smoothstep(t, 0, 0.66)) * Math.max(0, 1 - Math.max(0, (t - 0.56) / 0.44) ** 2.3) ** 0.62 + 0.0002;
+        const th = 0.0017 * Math.max(0.05, 1 - Math.max(0, (t - 0.5) / 0.5) ** 2.6) * (0.75 + 0.25 * Math.sin(t * Math.PI));
+        for (let i = 0; i < ROUND; i++) {
+          const a = (i / ROUND) * Math.PI * 2;
+          const x = Math.cos(a) * w;
+          const side = Math.cos(a) ** 2; // 1 at the rim, 0 down the middle
+          // Rim turned in toward the heart of the rosette, tip curling up.
+          const z = Math.sin(a) * th - side * w * 0.36 - 0.0042 * t * t * t;
+          pos.push(x, t * 0.0235 + (j === LONG ? 0.0009 : 0), z);
+          const rim = THREE.MathUtils.smoothstep(side, 0.75, 1) * THREE.MathUtils.smoothstep(t, 0.35, 0.9);
+          const tip = THREE.MathUtils.smoothstep(t, 0.86, 1);
+          const pale = 1 - THREE.MathUtils.smoothstep(t, 0, 0.35);
+          const blush = Math.min(1, rim * 0.5 + tip * 0.9);
+          col.push(0.9 + pale * 0.35 + blush * 0.75, 1 + pale * 0.2 - blush * 0.28, 0.85 + pale * 0.35 - blush * 0.05);
+          par.push(i / ROUND, t);
+          if (j < LONG) {
+            const n = (i + 1) % ROUND;
+            const p0 = j * ROUND;
+            const p1 = p0 + ROUND;
+            idx.push(p0 + i, p1 + i, p0 + n, p0 + n, p1 + i, p1 + n);
+          }
+        }
+      }
+      leafGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      leafGeo.setAttribute("uv", new THREE.Float32BufferAttribute(par, 2));
+      leafGeo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      leafGeo.setIndex(idx);
+      leafGeo.computeVertexNormals();
+      leafGeo.userData.lmParam = new Float32Array(par);
+    }
+    // One rosette, off centre and clear of the rim on a short stem, and two
+    // old leaves hanging from it.
+    const HEART = new THREE.Vector3(-0.009, SOIL + 0.014, 0.002);
+    const COUNT = 19;
+    const leafMat = std("#ffffff", 0.42);
+    leafMat.vertexColors = true;
+    leaves = new THREE.InstancedMesh(leafGeo, leafMat, COUNT);
     const at = new THREE.Object3D();
     at.rotation.order = "YXZ";
     const tint = new THREE.Color();
-    let li = 0;
-    for (const r of rosettes) {
-      for (let i = 0; i < r.n; i++) {
-        const inward = i / (r.n - 1); // 0 = outermost, oldest leaf
-        const a = i * 2.39996;
-        const out = (1 - inward) * 0.0075 * r.size;
-        at.position.set(r.x + Math.sin(a) * out, SOIL + 0.001 + inward * 0.008 * r.size, r.z + Math.cos(a) * out);
-        at.rotation.set(1.05 - inward * 0.85 + r.lean * Math.cos(a), a, 0);
-        at.scale.setScalar(r.size * (1.05 - inward * 0.5));
-        at.updateMatrix();
-        leafRest.push({ p: at.position.clone(), rx: at.rotation.x, ry: a, s: at.scale.x, inward });
-        leaves.setMatrixAt(li, at.matrix);
-        leaves.setColorAt(li++, tint.setHSL(0.27 + inward * 0.03, 0.34 + Math.random() * 0.08, 0.32 + inward * 0.1 + Math.random() * 0.04));
-      }
+    for (let i = 0; i < COUNT; i++) {
+      const old = i < 2;
+      const inward = old ? 0 : (i - 2) / (COUNT - 3); // 0 = outermost, 1 = the heart
+      const a = old ? [-1.35, 0.5][i] : i * 2.39996 + 0.4;
+      const out = old ? 0.003 : (1 - inward) * 0.0036;
+      at.position.set(HEART.x + Math.sin(a) * out, HEART.y - (old ? 0.004 : (1 - inward) * 0.0035), HEART.z + Math.cos(a) * out);
+      at.rotation.set(old ? 1.9 : 1.22 - 1.08 * inward ** 0.9 - 0.12 * Math.cos(a - 0.6), a, 0);
+      at.scale.setScalar(old ? 0.8 : 1.02 - 0.62 * inward ** 1.3);
+      at.updateMatrix();
+      leafRest.push({ p: at.position.clone(), rx: at.rotation.x, ry: a, s: at.scale.x, inward });
+      leaves.setMatrixAt(i, at.matrix);
+      leaves.setColorAt(i, tint.setHSL(0.245 + inward * 0.02 + Math.random() * 0.012, 0.36 + Math.random() * 0.06, old ? 0.2 : 0.235 + inward * 0.07 + Math.random() * 0.02));
     }
+    cyl(0.0021, 0.0026, 0.016, std("#5a4a35", 0.9), HEART.x, SOIL + 0.006, HEART.z, plant, 14);
     plant.add(track(leaves));
   }
   hitBox(0.12, 0.15, 0.12, 0, 0.07, 0, "aiops", plant);
@@ -1145,13 +1339,11 @@ export async function initRack(
   kbTilt.rotation.x = 0.087;
   kbTilt.position.y = 0.0064;
   kb.add(kbTilt);
-  // 333 × 143 mm, in frosted polycarbonate with well-rounded corners.
-  const kbBody = slab(0.333, 0.1433, 0.017, 0.018, std("#dfe5e4", 0.32), 0, 0.0085, 0, kbTilt, 0.003);
   const U = 0.01905;
-  const CAP_H = 0.0078;
-  const CAP_Y = 0.0204;
-  const lightKey = "#f1f1ee";
-  const modKey = "#b0b9b5";
+  const CAP_H = 0.0102;
+  const CAP_Y = 0.0187;
+  const lightKey = "#f0efea";
+  const modKey = "#8f9693";
   const key = (u: number, c: string, t: string, code: string) => ({ u, c, t, code });
   /** Empty space in a row. */
   const gap = (u: number) => key(u, "", "", "");
@@ -1190,7 +1382,60 @@ export async function initRack(
       return k.c ? [placed] : [];
     });
   });
-  let legendMat: THREE.MeshBasicMaterial | null = null;
+  // The case, 333 × 143 mm: a grey tray below, and on it a frame of frosted
+  // polycarbonate, screwed down, with the keys sunk in the middle of it.
+  const frosted = std("#e3e9e7", 0.3);
+  frosted.userData.frost = 1;
+  const kbBody = slab(0.3318, 0.1421, 0.0088, 0.0174, std("#c3c8c6", 0.5), 0, 0.0044, 0, kbTilt, 0.0022);
+  {
+    const hw = (KEYS_W * U) / 2 + 0.0012;
+    const hd = 3 * U + 0.0012;
+    const frame = roundRect(new THREE.Shape(), 0.1665 - 0.0014, 0.07165 - 0.0014, 0.0166);
+    frame.holes.push(roundRect(new THREE.Path(), hw + 0.0014, hd + 0.0014, 0.0042));
+    markHot(plate(frame, 0.0088, 0.0014, frosted, 0, 0.0132, 0, kbTilt), "stack");
+    // The plate the switches stand on.
+    box(2 * hw + 0.001, 0.0006, 2 * hd + 0.001, std("#aeb5b2", 0.55), 0, 0.0101, 0, kbTilt);
+    // Long shallow grooves in the rails, and the screws between them.
+    const groove = std("#bcc4c1", 0.4);
+    for (const sz of [-1, 1]) for (const gx of [-0.106, 0.0, 0.106]) rbox(0.082, 0.0008, 0.0026, 0.0004, groove, gx, 0.0174, sz * 0.0652, kbTilt);
+    const steel = std("#b9bcc0", 0.28, 0.9);
+    const socket = std("#26282a", 0.6);
+    for (const sz of [-1, 1]) for (const gx of [-0.1535, -0.053, 0.053, 0.1535]) {
+      cyl(0.0021, 0.0021, 0.0008, steel, gx, 0.0177, sz * (Math.abs(gx) > 0.1 ? 0.0615 : 0.0652), kbTilt, 20);
+      cyl(0.0009, 0.0009, 0.0009, socket, gx, 0.0178, sz * (Math.abs(gx) > 0.1 ? 0.0615 : 0.0652), kbTilt, 6);
+    }
+    // Slips of clear green where the two halves meet at the corners.
+    const green = std("#58c98a", 0.25);
+    green.userData.frost = 1;
+    for (const [sx, sz, turn] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+      const slip = new THREE.Mesh(track(new THREE.TorusGeometry(0.0171, 0.0012, 8, 24, Math.PI / 2)), green);
+      slip.rotation.set(Math.PI / 2, 0, (turn * Math.PI) / 2);
+      slip.position.set(sx * (0.1665 - 0.0174), 0.0088, sz * (0.07165 - 0.0174));
+      kbTilt.add(slip);
+    }
+    // The clear badge on the right-hand rail, with its pixel mark, and the
+    // two yellow sliders on the back edge.
+    rbox(0.0084, 0.0022, 0.0165, 0.0011, frosted, 0.1618, 0.0181, 0.0245, kbTilt);
+    const mark = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.0062, 0.014)),
+      track(
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          map: tex(56, 128, (g, w, h) => {
+            g.fillStyle = "rgba(92,100,102,0.5)";
+            ["0110111", "1100101", "0111100", "1011010", "0110011", "1100110", "0101101", "1110010", "0011011", "1101100", "0110101", "1011110", "1100011", "0111010", "1010110", "0110111"].forEach((row, y) =>
+              [...row].forEach((v, x) => v === "1" && g.fillRect(x * (w / 7), y * (h / 16), w / 7, h / 16)),
+            );
+          }),
+        }),
+      ),
+    );
+    mark.rotation.x = -Math.PI / 2;
+    mark.position.set(0.1618, 0.01925, 0.0245);
+    kbTilt.add(mark);
+    for (const gx of [-0.118, 0.092]) rbox(0.011, 0.0036, 0.0036, 0.0016, std("#e8b52c", 0.45), gx, 0.0128, -0.0724, kbTilt);
+  }
   // A keycap: walls that lean in, soft shoulders and a shallow dish on top.
   // It is a unit cube, stretched to each key; a wide key must not lean in any
   // further than a narrow one, which the vertex shader sees to.
@@ -1199,7 +1444,7 @@ export async function initRack(
     const ROUND = 36;
     // [how far in from the edge (0..1), height, shade: the walls sit in the
     // shadow of their neighbours]
-    const rings = [[0.0, -0.5, 0.22], [0.035, -0.2, 0.4], [0.09, 0.2, 0.72], [0.12, 0.36, 0.92], [0.155, 0.45, 1], [0.21, 0.492, 1], [0.29, 0.49, 1], [0.44, 0.45, 1], [0.64, 0.415, 1], [0.86, 0.4, 1]];
+    const rings = [[0.0, -0.5, 0.2], [0.012, -0.36, 0.34], [0.07, -0.08, 0.55], [0.14, 0.2, 0.78], [0.18, 0.36, 0.93], [0.21, 0.445, 1], [0.255, 0.487, 1], [0.32, 0.492, 1], [0.44, 0.468, 1], [0.6, 0.445, 1], [0.78, 0.432, 1], [0.92, 0.428, 1]];
     const SX = U - 0.0021;
     const pos: number[] = [];
     const uv: number[] = [];
@@ -1208,15 +1453,16 @@ export async function initRack(
     const idx: number[] = [];
     rings.forEach(([inset, y, c], r) => {
       // Squarer at the foot, rounder toward the dish.
-      const e = 0.3 + 0.4 * Math.min(1, inset * 1.4);
+      const e = 0.2 + 0.42 * Math.min(1, inset * 2.2);
       for (let i = 0; i < ROUND; i++) {
         const a = ((i + 0.5) / ROUND) * Math.PI * 2;
         const x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** e * 0.5 * (1 - inset);
         const z = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** e * 0.5 * (1 - inset);
-        pos.push(x * SX, y * CAP_H, z * SX);
+        // The top sits back a little: the front wall slopes more than the rear.
+        pos.push(x * SX, y * CAP_H, (z - 0.035 * (y + 0.5)) * SX);
         uv.push(x + 0.5, z + 0.5);
         shade.push(c, c, c);
-        par.push(i / ROUND, r < 4 ? r * 0.02 : 0.08 + ((r - 4) / 5) * 0.92);
+        par.push(i / ROUND, r < 5 ? r * 0.018 : 0.09 + ((r - 5) / 6) * 0.91);
         if (r) {
           const n = (i + 1) % ROUND;
           const p0 = (r - 1) * ROUND;
@@ -1248,20 +1494,139 @@ export async function initRack(
     mat.customProgramCacheKey = () => key;
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader = vertex(shader.vertexShader);
+      if (key === "keycap") {
+        shader.uniforms.tPrint = { value: printed };
+        shader.vertexShader = "varying vec3 vPrint;\n" + shader.vertexShader.replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+          vec3 onBoard = ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
+          vPrint = vec3( onBoard.x / ${(KEYS_W * U).toFixed(6)} + 0.5, onBoard.z / ${(6 * U).toFixed(6)} + 0.5, position.y );`,
+        );
+        // Print only on the tops. Dark print darkens the key; white lifts it.
+        shader.fragmentShader = "uniform sampler2D tPrint; varying vec3 vPrint;\n" + shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          vec2 print = texture2D( tPrint, vPrint.xy ).rg * smoothstep( 0.4, 0.43, vPrint.z );
+          diffuseColor.rgb *= 1.0 - 0.7 * print.r;
+          float lum = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( lum * 1.5 + 0.06 ), print.g * 0.92 );`,
+        );
+      }
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <lights_fragment_maps>",
         `irradiance += vec3( lightMapIntensity );
         {
           vec3 toLamp = normalize( ( viewMatrix * vec4( -0.45, 0.8, -0.25, 0.0 ) ).xyz );
           irradiance *= 0.42 + 0.72 * max( 0.0, dot( normal, toLamp ) * 0.75 + 0.25 );
+          ${key === "leaf" ? `// A thin leaf lit from behind glows yellow-green; its skin has a dull bloom.
+          float behind = max( 0.0, -dot( normal, toLamp ) ) + 0.35 * pow( 1.0 - abs( dot( normal, geometryViewDir ) ), 2.0 );
+          irradiance += vec3( lightMapIntensity ) * vec3( 0.75, 0.8, 0.25 ) * behind * 0.5;` : ""}
           reflectedLight.directSpecular += diffuseColor.rgb * min( BRDF_GGX( toLamp, geometryViewDir, normal, material ), vec3( 1.2 ) ) * smoothstep( 0.05, 0.5, dot( normal, toLamp ) ) * 2.0;
           radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
         }`,
       );
     };
   };
-  const capMat = std("#ffffff", 0.46);
+  // What is printed on the keys, for the whole board on one map: red where the
+  // print is dark (on pale keys), green where it is white (on the others).
+  const PX = 128;
+  const printed = tex(KEYS_W * PX, 6 * PX, (g) => {
+    const above: Record<string, string> = { "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": '"', ",": "<", ".": ">", "/": "?", "`": "~" };
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, KEYS_W * PX, 6 * PX);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (const k of keys) {
+      if (!k.t) continue;
+      g.fillStyle = g.strokeStyle = k.c === lightKey ? "#f00" : "#0f0";
+      const x = k.x * PX;
+      const y = (k.r + 0.5) * PX - 5;
+      const say = (t: string, dx: number, dy: number, size: number, weight = 500) => {
+        g.font = `${weight} ${size}px ${DISPLAY}`;
+        g.fillText(t, x + dx, y + dy);
+      };
+      if (above[k.t]) {
+        say(above[k.t], 0, -15, 23);
+        say(k.t, 0, 15, 23);
+      } else if (/^F\d/.test(k.t)) {
+        // A small sign over the number: what the key does on a Mac.
+        const n = Number(k.t.slice(1));
+        g.lineWidth = 2.6;
+        g.beginPath();
+        if (n < 3) {
+          g.arc(x, y - 14, n === 1 ? 4 : 5.5, 0, 7);
+          for (let a = 0; a < 8; a++) {
+            const c = Math.cos((a * Math.PI) / 4);
+            const q = Math.sin((a * Math.PI) / 4);
+            g.moveTo(x + c * 9, y - 14 + q * 9);
+            g.lineTo(x + c * 12, y - 14 + q * 12);
+          }
+        } else if (n === 4) {
+          g.arc(x - 2, y - 16, 6.5, 0, 7);
+          g.moveTo(x + 3, y - 11);
+          g.lineTo(x + 8, y - 6);
+        } else if (n === 7 || n === 9) {
+          const f = n === 7 ? -1 : 1;
+          for (const o of [-6, 5]) {
+            g.moveTo(x + o - f * 5, y - 20);
+            g.lineTo(x + o + f * 5, y - 14);
+            g.lineTo(x + o - f * 5, y - 8);
+            g.closePath();
+          }
+        } else if (n === 8) {
+          g.moveTo(x - 9, y - 20);
+          g.lineTo(x, y - 14);
+          g.lineTo(x - 9, y - 8);
+          g.closePath();
+          g.moveTo(x + 5, y - 20);
+          g.lineTo(x + 5, y - 8);
+          g.moveTo(x + 10, y - 20);
+          g.lineTo(x + 10, y - 8);
+        } else if (n > 9) {
+          g.moveTo(x - 11, y - 17);
+          g.lineTo(x - 6, y - 17);
+          g.lineTo(x, y - 22);
+          g.lineTo(x, y - 6);
+          g.lineTo(x - 6, y - 11);
+          g.lineTo(x - 11, y - 11);
+          g.closePath();
+          for (let o = 0; o < n - 10; o++) {
+            g.moveTo(x + 5 + o * 5, y - 14 - 4 - o * 2);
+            g.lineTo(x + 5 + o * 5, y - 14 + 4 + o * 2);
+          }
+        } else g.roundRect(x - 9, y - 21, 18, 13, 3);
+        g.stroke();
+        say(k.t, 0, 14, 19);
+      } else if (/^[A-Z]$/.test(k.t)) {
+        say(k.t, 0, 0, 36);
+        // The two home keys have a small raised bar.
+        if (k.t === "F" || k.t === "J") g.fillRect(x - 11, y + 27, 22, 3.5);
+      } else if (/^[←↓→↑]$/.test(k.t)) {
+        const turn = "→↓←↑".indexOf(k.t) * (Math.PI / 2);
+        g.lineWidth = 4;
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        g.beginPath();
+        [[-4, -8], [4, 0], [-4, 8]].forEach(([a, b], n) => {
+          const qx = x + a * Math.cos(turn) - b * Math.sin(turn);
+          const qy = y + a * Math.sin(turn) + b * Math.cos(turn);
+          if (n) g.lineTo(qx, qy);
+          else g.moveTo(qx, qy);
+        });
+        g.stroke();
+      } else {
+        g.letterSpacing = "2px";
+        say(k.t.toUpperCase(), 1, 0, 21, 600);
+        g.letterSpacing = "0px";
+      }
+    }
+  });
+  printed.colorSpace = THREE.NoColorSpace;
+  printed.flipY = false;
+  const capMat = std("#ffffff", 0.5);
   capMat.vertexColors = true;
+  capMat.bumpMap = relief(4, [2, 2], 2); // the dry, fine grain of PBT
+  capMat.bumpScale = 0.05;
   shapeInstanced(capMat, "keycap", (v) =>
     v
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
@@ -1270,6 +1635,7 @@ export async function initRack(
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.x = sign(position.x) * (0.5 - (0.5 - abs(position.x)) / wide);"),
   );
   shapeInstanced(leaves.material as THREE.MeshStandardMaterial, "leaf");
+  shapeInstanced(pebbles.material as THREE.MeshStandardMaterial, "crumb");
   const caps = new THREE.InstancedMesh(capGeo, capMat, keys.length);
   const m4 = new THREE.Matrix4();
   // How far down each key is (0..1), what is drawn, and which are held.
@@ -1295,49 +1661,31 @@ export async function initRack(
     if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
     kbTilt.add(track(caps));
     markHot(caps, "stack");
-    // The legends are printed on one clear sheet that lies on the keycaps.
-    const PX = 96;
-    const legend = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(KEYS_W * U, 6 * U)),
-      track(
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          depthWrite: false,
-          map: tex(KEYS_W * PX, 6 * PX, (g) => {
-            g.textAlign = "center";
-            g.textBaseline = "middle";
-            for (const k of keys) {
-              if (!k.t) continue;
-              g.fillStyle = k.c === lightKey ? "rgba(70,78,90,0.9)" : "rgba(255,255,255,0.95)";
-              const long = k.t.length > 1;
-              g.font = `${long ? 500 : 600} ${k.t.length > 5 ? 17 : k.t.length > 3 ? 19 : long ? 22 : 33}px ${long ? MONO : DISPLAY}`;
-              g.fillText(k.t, k.x * PX, (k.r + 0.5) * PX + 2);
-            }
-          }),
-        }),
-      ),
-    );
-    legendMat = legend.material;
-    legend.rotation.x = -Math.PI / 2;
-    legend.position.set(0, CAP_Y + CAP_H / 2 + 0.00025, 0);
-    kbTilt.add(legend);
   }
   {
-    // The red volume knob in the top right corner: a round base with a cross.
-    const knob = std("#e23b35", 0.45);
+    // The red volume knob in the top right corner, standing above the keys: a
+    // round foot and a thick cross with rounded arms.
+    const red = std("#dc2f2b", 0.38);
     const kx = (KEYS_W / 2 - 0.5) * U;
     const kz = -2.5 * U;
-    cyl(0.0092, 0.0096, 0.009, knob, kx, 0.0215, kz, kbTilt, 28);
-    for (const a of [Math.PI / 4, -Math.PI / 4]) rbox(0.019, 0.006, 0.0062, 0.0028, knob, kx, 0.0275, kz, kbTilt).rotation.y = a;
+    cyl(0.0086, 0.0092, 0.0075, red, kx, 0.0162, kz, kbTilt, 40);
+    const cross = new THREE.Shape();
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      const r = 0.0094 * (0.6 + 0.4 * Math.abs(Math.cos(2 * a)) ** 0.62);
+      if (i) cross.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else cross.moveTo(r, 0);
+    }
+    plate(cross, 0.0082, 0.0014, red, kx, 0.0236, kz, kbTilt).rotation.y = Math.PI / 4 + 0.15;
   }
   // The wrist rest: a soft grey cushion on a thin tray, with its yellow pull
   // tab. 355 × 84 × 19 mm.
-  const REST_Z = 0.118;
-  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 260, 64), std("#8b9097", 0.92));
+  const REST_Z = 0.1185;
+  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 300, 84), std("#8b9097", 0.92));
   {
     track(rest.geometry);
     const W = 0.351;
-    const H = 0.0172;
+    const H = 0.0225;
     const D = 0.08;
     const p = rest.geometry.attributes.position;
     // Close the rows up toward the edges, where it turns down.
@@ -1350,28 +1698,29 @@ export async function initRack(
       const X = (u * W) / 2;
       const Z = (-v * D * (0.62 + 0.38 * end)) / 2;
       const top = (Math.max(0, 1 - Math.abs(v) ** 3.4) * Math.max(0, 1 - Math.abs(u) ** 22)) ** 0.46;
-      // The cover sits loose. It has bunched up where wrists have pushed it:
-      // creases run out from two places, sharp near them and soft further off.
+      // The foam gives a little where two wrists rest, and the loose cover has
+      // gathered there: soft creases run out from four places, deep near them
+      // and fading into the cloth.
       let fold = 0;
-      {
-        for (const [cx, cz, turn, size] of [[-0.05, 0.022, 0.4, 1], [0.046, -0.012, 2.2, 1.15], [0.128, 0.016, 1.1, 0.6], [-0.135, -0.01, 2.9, 0.55]]) {
-          const dx = X - cx;
-          const dz = (Z - cz) * 1.5;
-          const far = Math.hypot(dx, dz);
-          const a = Math.atan2(dz, dx) + turn;
-          const crease = 0.5 + 0.5 * Math.cos(a * 4 + 1.4 * Math.sin(far * 70 + a) + 0.9 * Math.sin(a * 2 + 1));
-          const near = Math.min(1, far / 0.02);
-          fold += (crease ** 1.6 - 0.42) * 0.0042 * size * Math.exp(-((far / 0.046) ** 2)) * near * near * (3 - 2 * near);
-        }
-        fold = (fold + Math.sin(X * 33 + Z * 40) * 0.0005) * Math.min(1, top * 1.3);
+      for (const [cx, w] of [[-0.052, 0.034], [0.056, 0.037]]) fold -= 0.0042 * Math.exp(-(((X - cx) / w) ** 2) - ((Z - 0.004) / 0.032) ** 2);
+      for (const [cx, cz, turn, size, wide] of [[-0.044, 0.024, 0.5, 1.15, 0.05], [0.05, 0.02, 2.4, 1.3, 0.056], [0.012, -0.022, 1.3, 0.6, 0.036], [-0.118, 0.004, 2.9, 0.7, 0.044], [0.132, 0.01, 0.9, 0.65, 0.04]]) {
+        const dx = X - cx;
+        const dz = (Z - cz) * 1.35;
+        const far = Math.hypot(dx, dz);
+        const a = Math.atan2(dz, dx) + turn;
+        const crease = 0.5 + 0.5 * Math.cos(a * 3 + 1.7 * Math.sin(far * 58 + a) + 0.9 * Math.sin(a * 2 + 1));
+        const near = Math.min(1, far / 0.017);
+        fold += (crease ** 1.7 - 0.4) * 0.0058 * size * Math.exp(-((far / wide) ** 2)) * near * near * (3 - 2 * near);
       }
+      fold += 0.0005 * Math.sin(X * 47 + Z * 60) * Math.sin(X * 19 - Z * 35 + 1);
+      fold *= Math.min(1, top * 1.25);
       p.setXYZ(i, X, H * (top - 0.5) + fold, Z);
     }
     rest.geometry.computeVertexNormals();
-    rest.position.set(0, 0.004 + H / 2, REST_Z);
+    rest.position.set(0, 0.0048 + H / 2, REST_Z);
     kb.add(rest);
   }
-  slab(0.3552, 0.0838, 0.004, 0.014, std("#dfe3e5", 0.35), 0, 0.002, REST_Z, kb, 0.001);
+  slab(0.3552, 0.0856, 0.0056, 0.014, std("#d5d9da", 0.34), 0, 0.0028, REST_Z + 0.0006, kb, 0.0014);
   rbox(0.018, 0.003, 0.016, 0.001, std("#e7b53a", 0.7), -0.184, 0.0075, REST_Z + 0.006, kb);
   markHot(kbBody, "stack");
   markHot(rest, "stack");
@@ -1411,33 +1760,54 @@ export async function initRack(
   // ── laptop + glasses → signals ─────────────────────────────────────────
   // The silver laptop, lid shut, with a pair of black glasses resting on it.
   const lap = new THREE.Group();
-  lap.position.set(0.39, TOP, -0.16);
-  lap.rotation.y = -0.035;
+  lap.position.set(0.398, TOP, -0.16);
+  lap.rotation.y = -0.03;
   rig.add(lap);
-  const LAP_T = 0.0113;
-  const lapMetal = std("#cdd0d4", 0.42, 0.82);
-  const lapBody = slab(0.3041, 0.2124, 0.0072, 0.012, lapMetal, 0, 0.0036, 0, lap, 0.0014);
-  const lapLid = slab(0.3041, 0.2124, 0.0038, 0.012, lapMetal, 0, LAP_T - 0.0019, 0, lap, 0.0011);
-  slab(0.302, 0.2104, 0.0006, 0.011, std("#1a1b1d", 0.6), 0, 0.00735, 0, lap, 0.0001);
-  markHot(lapBody, "signals");
-  markHot(lapLid, "signals");
+  // A 15-inch Air: 340 × 238 × 11.5 mm.
+  const LAP_T = 0.0115;
+  macbook(0.3404, 0.2376, LAP_T, 0.0135, alloy("#d3d3d2", 0.4), std("#9a9b9d", 0.1, 0.95), lap).forEach((m) => markHot(m, "signals"));
+  {
+    // The two leads end in its left side; one plug has its charging light on.
+    const plug = std("#101112", 0.42);
+    for (const z of [-0.074, -0.054]) {
+      rbox(0.0135, 0.0056, 0.0105, 0.0021, plug, -0.1765, 0.0062, z, lap);
+      cyl(0.0027, 0.0031, 0.011, plug, -0.188, 0.006, z, lap, 20).rotation.z = Math.PI / 2;
+    }
+    const led = new THREE.Mesh(track(new THREE.CircleGeometry(0.0008, 12)), track(new THREE.MeshBasicMaterial({ color: "#4dff8a", toneMapped: false })));
+    led.rotation.x = -Math.PI / 2;
+    led.position.set(-0.1755, 0.00905, -0.074);
+    lap.add(led);
+  }
   {
     // Black acetate glasses, folded, lying back on their arms with the
     // lenses turned up toward the chair.
     const frame = std("#0d0e10", 0.3);
     const LENS = { w: 0.026, h: 0.0205, x: 0.0325 };
     const gl = new THREE.Group();
-    gl.position.set(0.02, LAP_T + 0.0162, 0.04);
+    gl.position.set(0.0, LAP_T + 0.0162, 0.045);
     gl.rotation.order = "YXZ";
     gl.rotation.set(-0.96, 0.14, 0);
     lap.add(gl);
-    const rimShape = roundRect(new THREE.Shape(), LENS.w, LENS.h, 0.0142);
-    rimShape.holes.push(roundRect(new THREE.Path(), LENS.w - 0.0026, LENS.h - 0.0026, 0.0118));
-    const rimGeo = track(new THREE.ExtrudeGeometry(rimShape, { depth: 0.0026, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0004, bevelSegments: 2, curveSegments: 16 }));
-    rimGeo.userData.lm = "slab";
-    const lensGeo = track(new THREE.ShapeGeometry(roundRect(new THREE.Shape(), LENS.w - 0.002, LENS.h - 0.002, 0.0122), 16));
+    /** The eye of the frame: flat along the brow and wide there, round below. */
+    const eye = <T extends THREE.Path>(path: T, inset: number, sx: number) => {
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        const c = Math.cos(a);
+        const v = Math.sin(a);
+        const y = Math.sign(v) * Math.abs(v) ** (v > 0 ? 0.6 : 0.86) * (LENS.h - inset);
+        const x = Math.sign(c) * Math.abs(c) ** 0.66 * (LENS.w - inset) * (1 + 0.075 * (y / LENS.h)) + sx * 0.0012 * (y / LENS.h);
+        if (i) path.lineTo(x, y);
+        else path.moveTo(x, y);
+      }
+      return path;
+    };
     const lensMat = track(new THREE.MeshStandardMaterial({ color: "#eaf2fb", roughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false }));
     [-1, 1].forEach((sx, k) => {
+      const rimShape = eye(new THREE.Shape(), 0, sx);
+      rimShape.holes.push(eye(new THREE.Path(), 0.0021, sx));
+      const rimGeo = track(new THREE.ExtrudeGeometry(rimShape, { depth: 0.0026, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0004, bevelSegments: 2 }));
+      rimGeo.userData.lm = "slab";
+      const lensGeo = track(new THREE.ShapeGeometry(eye(new THREE.Shape(), 0.0016, sx)));
       const r = new THREE.Mesh(rimGeo, frame);
       r.position.set(sx * LENS.x, 0, -0.0013);
       gl.add(r);
@@ -1663,7 +2033,7 @@ export async function initRack(
   hots.push(
     { id: "console", label: "monitor · unlock", pos: screen.getWorldPosition(new THREE.Vector3()), normal: new THREE.Vector3(0, 0, 1), dist: 1.2, w: 0.76 },
     { id: "aiops", label: "succulent · AIOps, still growing", pos: worldOf(plant, 0, 0.06, 0), normal: up(0.45, 0.9), dist: 0.48 },
-    { id: "stack", label: "keyboard · stack", pos: worldOf(kb, 0, 0.01, 0.045), normal: up(0.8, 0.6), dist: 0.66, w: 0.44 },
+    { id: "stack", label: "keyboard · stack", pos: worldOf(kb, 0, 0.01, 0.045), normal: up(0.76, 0.65), dist: 0.55, w: 0.37 },
     { id: "signals", label: "laptop · signals", pos: worldOf(lap, 0, 0.02, 0), normal: up(0.7, 0.72), dist: 0.8, w: 0.36 },
     { id: "contact", label: "phone · contact", pos: worldOf(phone, 0, 0.01, 0), normal: up(0.86, 0.5), dist: 0.5 },
   );
@@ -1712,7 +2082,8 @@ export async function initRack(
     #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 3.0 ) ) * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
     #define GRAIN(d) clamp( ( 0.35 + max( dot( wN, d ), 0.0 ) ) / ( 0.35 + max( dot( wG, d ), 0.0 ) ), 0.35, 1.8 )
     eL *= GRAIN( dL ); eR *= GRAIN( dR ); eM *= GRAIN( dM );
-    irradiance += eL + eR + eM + eA;
+    // Frosted plastic: light goes in and comes out again round the edges.
+    irradiance += ( eL + eR + eM + eA ) * ( 1.0 + uFrost * ( 0.15 + 1.1 * pow( 1.0 - abs( dot( wN, wV ) ), 2.0 ) ) );
     {
       // Lamps: a bulb has size, so its highlight is never tighter than it is.
       PhysicalMaterial m2 = material;
@@ -1733,7 +2104,7 @@ export async function initRack(
       radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * smoothstep( 0.0, 0.06, lm.w + lm.x * 0.5 + lm.z * 0.5 + 0.02 );
     }`;
   const LM_HEAD =
-    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; varying vec3 vWPos;\n";
+    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; uniform float uFrost; varying vec3 vWPos;\n";
   const scrLevel = { value: 1 };
   function bakedLight(mat: THREE.MeshStandardMaterial, atlas: number) {
     mat.lightMap = lmTex[atlas][3];
@@ -1751,6 +2122,7 @@ export async function initRack(
       shader.uniforms.uScr = { value: new THREE.Vector2(SW, SH) };
       shader.uniforms.tScr = { value: paperTex };
       shader.uniforms.uScrLevel = scrLevel;
+      shader.uniforms.uFrost = { value: (mat.userData.frost as number | undefined) ?? 0 };
       shader.vertexShader = "varying vec3 vWPos;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
       shader.fragmentShader = LM_HEAD + shader.fragmentShader.replace("#include <lights_fragment_maps>", LM_CHUNK);
     };
@@ -1931,7 +2303,6 @@ export async function initRack(
       lmLevel[k].value.copy(k === 3 ? instTint.copy(TINT[3]).lerp(DAYLIGHT, day) : k === 2 ? TINT[2] : instTint.copy(EMBER).lerp(TINT[k], Math.min(1, a))).multiplyScalar(lightNow[k] * Math.PI);
     });
     // The instanced meshes: each instance's own colour times its light.
-    let keysLit = 0;
     lit.forEach((e, i) => {
       if (!e.each || !e.base) return;
       const inst = e.mesh as THREE.InstancedMesh;
@@ -1947,16 +2318,14 @@ export async function initRack(
           instTint.b += c.b * amt;
         }
         // Bright light is eased off, or the lettering on pale keys washes out.
-        const ease = 1.08 / (1 + 0.42 * Math.max(instTint.r, instTint.g, instTint.b));
+        const ease = 1.2 / (1 + 0.42 * Math.max(instTint.r, instTint.g, instTint.b));
         instTint.multiplyScalar(ease);
         out[3 * n] = e.base[3 * n] * instTint.r;
         out[3 * n + 1] = e.base[3 * n + 1] * instTint.g;
         out[3 * n + 2] = e.base[3 * n + 2] * instTint.b;
-        if (inst === caps) keysLit += (instTint.r + instTint.g + instTint.b) / 3 / e.each;
       }
       inst.instanceColor!.needsUpdate = true;
     });
-    legendMat?.color.setScalar(Math.min(1, keysLit * 1.6));
   }
 
   if (baking) {

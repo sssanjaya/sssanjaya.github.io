@@ -159,24 +159,44 @@ export function chartSpans(geo: THREE.BufferGeometry, charts: Chart[], world: TH
   return acc.map(([w, lu, lv]) => (w ? [lu / w, lv / w] : [0, 0]));
 }
 
-/** Pack rectangles of the given sizes into a square, tallest first, in rows. */
+/**
+ * Pack rectangles of the given sizes into a square: biggest first, each where
+ * it leaves the least waste. Keeps every largest free rectangle, overlapping
+ * ones too ("MaxRects").
+ */
 export function pack(sizes: [number, number][], size: number): Rect[] {
-  const order = sizes.map((_, i) => i).sort((p, q) => sizes[q][1] - sizes[p][1] || sizes[q][0] - sizes[p][0] || p - q);
+  const order = sizes.map((_, i) => i).sort((p, q) => Math.max(...sizes[q]) - Math.max(...sizes[p]) || Math.min(...sizes[q]) - Math.min(...sizes[p]) || p - q);
   const out: Rect[] = sizes.map(() => [0, 0, 0, 0]);
-  let x = 0;
-  let y = 0;
-  let row = 0;
+  let free: Rect[] = [[0, 0, size, size]];
   for (const i of order) {
     const [w, h] = sizes[i];
-    if (x + w > size) {
-      x = 0;
-      y += row;
-      row = 0;
+    let best: Rect | null = null;
+    let waste = Infinity;
+    for (const f of free) {
+      if (w > f[2] || h > f[3]) continue;
+      const score = Math.min(f[2] - w, f[3] - h) * size + Math.max(f[2] - w, f[3] - h);
+      if (score < waste) {
+        waste = score;
+        best = [f[0], f[1], w, h];
+      }
     }
-    if (w > size || y + h > size) throw new Error(`lightmap is full (${size}px): lower a density`);
-    out[i] = [x, y, w, h];
-    x += w;
-    row = Math.max(row, h);
+    if (!best) throw new Error(`lightmap is full (${size}px): lower a density`);
+    const [x, y] = best;
+    out[i] = best;
+    const next: Rect[] = [];
+    for (const f of free) {
+      const [fx, fy, fw, fh] = f;
+      if (x >= fx + fw || x + w <= fx || y >= fy + fh || y + h <= fy) {
+        next.push(f);
+        continue;
+      }
+      if (x > fx) next.push([fx, fy, x - fx, fh]);
+      if (x + w < fx + fw) next.push([x + w, fy, fx + fw - x - w, fh]);
+      if (y > fy) next.push([fx, fy, fw, y - fy]);
+      if (y + h < fy + fh) next.push([fx, y + h, fw, fy + fh - y - h]);
+    }
+    const inside = (a: Rect, b: Rect) => a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3];
+    free = next.filter((a, n) => !next.some((b, m) => m !== n && inside(a, b) && (!inside(b, a) || m < n)));
   }
   return out;
 }
