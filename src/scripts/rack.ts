@@ -2651,10 +2651,11 @@ export async function initRack(
   composer.addPass(lens);
 
   // Lowered, a step at a time, if the device cannot keep up.
-  // What it settled on is remembered, so the next visit starts there.
+  // What it settled on is remembered; the next visit starts a step above,
+  // so one bad day does not leave it soft for good.
   let quality = 1;
   try {
-    quality = Math.min(1, Math.max(0.5, Number(localStorage.getItem("rack-quality")) || 1));
+    quality = Math.min(1, Math.max(0.5, (Number(localStorage.getItem("rack-quality")) || 1) + 0.12));
   } catch {
     /* storage blocked */
   }
