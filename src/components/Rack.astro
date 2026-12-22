@@ -33,6 +33,8 @@ const hots = [
     <h1 class="nm">{site.name}</h1>
     <p class="rl">{site.currentTitle} <span>@ {site.currentCompany}</span></p>
   </div>
+  {/* The opening is inside the monitor's photograph; this says where that is. */}
+  <p class="place" aria-hidden="true"><span><b>Poon Hill, Nepal</b></span><span><i>my photo, my wallpaper</i></span></p>
   <p class="loading mono" aria-hidden="true">setting up the desk…</p>
 
   <div class="foot">
@@ -491,7 +493,7 @@ const hots = [
     height: 100%;
     display: block;
     opacity: 0;
-    transition: opacity 0.9s ease;
+    transition: opacity 0.6s ease;
     touch-action: pan-y pinch-zoom;
   }
   .ready canvas {
@@ -523,6 +525,81 @@ const hots = [
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.5s ease;
+  }
+  .place {
+    position: absolute;
+    --edge: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter)));
+    left: var(--edge);
+    bottom: 11%;
+    display: none;
+    pointer-events: none;
+    color: #fff;
+  }
+  [data-act].ready .place {
+    display: block;
+  }
+  .place span {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+  }
+  .place b,
+  .place i {
+    display: block;
+    font-style: normal;
+    transform: translateY(110%);
+    transition: transform 0.45s cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  .place b {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(38px, 6.4vw, 92px);
+    line-height: 1.04;
+    letter-spacing: -0.045em;
+  }
+  .place i {
+    margin-top: 6px;
+    font-family: var(--mono);
+    font-size: clamp(12px, 1.1vw, 15px);
+    text-shadow: 0 1px 3px rgba(10, 16, 40, 0.55);
+  }
+  [data-act="peak"].ready .place b,
+  [data-act="peak"].ready .place i {
+    transform: none;
+    animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  [data-act="peak"].ready .place i {
+    animation-delay: 0.14s;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(110%);
+    }
+  }
+  /* In the mountains there is only the place; the name arrives with the desk. */
+  .nm,
+  .rl {
+    transition: clip-path 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    clip-path: inset(-20px -20px -20px -20px);
+  }
+  .rl {
+    transition-delay: 0.1s;
+  }
+  [data-act="peak"] .nm,
+  [data-act="peak"] .rl {
+    clip-path: inset(-20px 100% -20px -20px);
+    transform: translateX(-10px);
+  }
+  .hud,
+  .veil {
+    transition: opacity 0.5s ease;
+  }
+  [data-act="peak"] .hud,
+  [data-act="peak"] .veil {
+    opacity: 0;
+  }
+  [data-act="peak"] .hud:focus-within {
+    opacity: 1;
   }
   .foot {
     position: absolute;
@@ -664,7 +741,22 @@ const hots = [
     overflow-y: auto;
     padding: 26px 26px 22px;
     backdrop-filter: blur(14px);
-    animation: in 0.35s ease both;
+    animation: in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  /* What is on a panel comes up a line at a time, after the camera has set off. */
+  .sheet [data-panel]:not([hidden]) > * {
+    animation: line 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(0.12s + var(--n, 0) * 0.05s);
+  }
+  .sheet [data-panel] > :nth-child(2) { --n: 1; }
+  .sheet [data-panel] > :nth-child(3) { --n: 2; }
+  .sheet [data-panel] > :nth-child(4) { --n: 3; }
+  .sheet [data-panel] > :nth-child(n + 5) { --n: 4; }
+  @keyframes line {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
   }
   .sheet[hidden] {
     display: none;
@@ -875,10 +967,14 @@ const hots = [
     canvas,
     .ident,
     .foot,
+    .hud,
+    .nm,
+    .rl,
     .veil {
       transition: none;
     }
-    .sheet {
+    .sheet,
+    .sheet [data-panel]:not([hidden]) > * {
       animation: none;
     }
   }

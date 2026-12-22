@@ -26,6 +26,10 @@ The rest of the desk works too: both lamps switch, the standing desk rises, the 
 
 What is on the desk is what is on the real one, at the makers' dimensions: an IKEA BEKANT sit/stand desk, a BenQ MA320U monitor with a laptop docked on its base, a NuPhy Kick75 keyboard and wrist rest, an IKEA NÄVLINGE lamp, a pleated table lamp, a succulent, a second laptop with a pair of glasses on it, a mouse and a phone. The wallpaper on the monitor is one of the photos.
 
+**The opening.** The page starts inside the monitor's wallpaper: my photo of the Annapurna range from Poon Hill, filling the window and moving. Then the camera draws back, the mountains turn out to be the monitor on the desk, the lamps catch and a ripple crosses the keys. It takes about five seconds; any click, key or scroll skips it, repeat visits in the same tab get a shorter one, and "reduce motion" turns it off.
+
+The photo keeps moving on the monitor afterwards: clouds drift, mist moves, and the trees slide against the peaks as you look around. That is one flat photo plus an 8 KB depth map ([`src/scripts/living.ts`](src/scripts/living.ts)); the map is drawn by [`tools/wallpaper/depth.cjs`](tools/wallpaper/depth.cjs), whose ridge lines are traced for this photo and need redoing for another.
+
 Three ways the page shows up:
 
 - **3D desk**, where the device can run it. "turn off 3D" switches to the next one.
@@ -84,9 +88,11 @@ src/
                 rack.ts: the 3D desk (mounted by components/Rack.astro)
                 lightmap.ts: how the baked light is laid onto each surface
                 wallpaper.ts: the monitor's wallpaper
+                living.ts: the shader that makes the wallpaper move
   styles/       global.css: design tokens and shared primitives
 public/         favicon, share image (og-desk.jpg), wallpaper, lightmap/, photos/, CNAME, robots.txt, web manifest
 tools/bake/     the Blender lighting bake
+tools/wallpaper/ draws the wallpaper's depth map
 ```
 
 ## Blog
