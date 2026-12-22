@@ -6,6 +6,16 @@
 // The lock screen or desktop is drawn over it from a second texture.
 import * as THREE from "three";
 
+/** 64 x 64 random greys; the graphics card blends between them for free. */
+function noiseTile() {
+  const data = Uint8Array.from({ length: 64 * 64 }, () => Math.random() * 256);
+  const t = new THREE.DataTexture(data, 64, 64, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function livingPhoto(photo: THREE.Texture, depth: THREE.Texture, ui: THREE.Texture) {
   return new THREE.ShaderMaterial({
     toneMapped: false,
@@ -13,6 +23,7 @@ export function livingPhoto(photo: THREE.Texture, depth: THREE.Texture, ui: THRE
       tPhoto: { value: photo },
       tDepth: { value: depth },
       tUi: { value: ui },
+      tNoise: { value: noiseTile() },
       uTime: { value: 0 },
       /** Where the viewer is, sideways and up, in screen-widths from square on. */
       uView: { value: new THREE.Vector2() },
@@ -29,10 +40,11 @@ export function livingPhoto(photo: THREE.Texture, depth: THREE.Texture, ui: THRE
       uniform sampler2D tPhoto; uniform sampler2D tDepth; uniform sampler2D tUi;
       uniform float uTime; uniform float uLife; uniform float uUi; uniform float uDive; uniform float uLevel; uniform vec2 uView;
       varying vec2 vUv;
-      float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+      uniform sampler2D tNoise;
+      // Smooth noise, one cell per unit, read from a small ready-made tile.
       float noise(vec2 p){
         vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+        return texture2D(tNoise, (i + f + 0.5) / 64.0).r;
       }
       float fbm(vec2 p){ return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 + 1.7) * 0.15; }
       void main(){
