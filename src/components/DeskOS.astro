@@ -326,6 +326,8 @@ const icon: Record<string, string> = {
     let z = 10;
     let placed = 0;
     let top: HTMLElement | null = null;
+    /** The icon a window is being opened from. */
+    let from: HTMLElement | null = null;
 
     function front(w: HTMLElement | null) {
       if (w) w.style.zIndex = String(++z);
@@ -356,6 +358,27 @@ const icon: Record<string, string> = {
       if (id === "photos") void album();
       if (w.hidden) {
         w.hidden = false;
+        // It grows out of whatever opened it: the icon just pressed, or its
+        // own icon on the desktop.
+        requestAnimationFrame(() => {
+          const pressed = document.activeElement?.closest<HTMLElement>("[data-os] [data-open]");
+          const icon = from ?? pressed ?? os.querySelector<HTMLElement>(`.icons [data-open="${w.dataset.win}"]`);
+          from = null;
+          if (!icon || maxed() || !icon.offsetWidth || !w.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          const a = icon.getBoundingClientRect();
+          const b = w.getBoundingClientRect();
+          const s = scale();
+          const dx = (a.left + a.width / 2 - b.left - b.width / 2) / s;
+          const dy = (a.top + a.height / 2 - b.top - b.height / 2) / s;
+          w.animate(
+            [
+              { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0.08)` },
+              { opacity: 1, offset: 0.35 },
+              { transform: "none" },
+            ],
+            { duration: 380, easing: "cubic-bezier(0.2, 1.1, 0.3, 1)" },
+          );
+        });
         if (!w.dataset.placed) {
           w.dataset.placed = "1";
           w.style.left = `${(w.classList.contains("big") ? 34 : 70) + (placed % 5) * 34}px`;
@@ -466,7 +489,10 @@ const icon: Record<string, string> = {
       if (st) return void show(shown + Number(st.dataset.galStep), false);
       if (t.closest("[data-gal-all]")) return void show(-1);
       const o = t.closest<HTMLElement>("[data-open]");
-      if (o) return void open(o.dataset.open!);
+      if (o) {
+        from = o;
+        return void open(o.dataset.open!);
+      }
       const c = t.closest<HTMLElement>("[data-close]");
       if (c) return void close(c.closest<HTMLElement>("[data-win]")!);
       const r = t.closest<HTMLElement>("[data-role]");
@@ -799,12 +825,18 @@ const icon: Record<string, string> = {
     padding: 0;
     cursor: pointer;
     border-radius: 8px;
-    transition: transform 0.12s ease;
+    transform-origin: 50% 100%;
+    transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
   }
+  /* The dock swells under the pointer, and its neighbours with it. */
   .dock button:hover,
   .dock button:focus-visible {
-    transform: translateY(-5px) scale(1.12);
+    transform: translateY(-7px) scale(1.32);
     outline: none;
+  }
+  .dock button:hover + button,
+  .dock button:has(+ button:hover) {
+    transform: translateY(-3px) scale(1.14);
   }
   .dock .ic {
     width: 36px;
@@ -826,7 +858,6 @@ const icon: Record<string, string> = {
     backdrop-filter: blur(22px);
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
     overflow: hidden;
-    animation: pop 0.16s ease-out;
   }
   .win[hidden] {
     display: none;
@@ -842,12 +873,6 @@ const icon: Record<string, string> = {
   }
   .win:not(.active) .tb {
     opacity: 0.6;
-  }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: scale(0.96);
-    }
   }
   .tb {
     flex: none;

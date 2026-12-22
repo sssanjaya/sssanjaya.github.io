@@ -25,6 +25,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { site } from "../data/site.ts";
 import { deskFiles, dockFiles, DESK_W, DESK_H } from "../data/desktop.ts";
 import { paintWallpaper } from "./wallpaper.ts";
+import { livingPhoto } from "./living.ts";
 import { LM } from "../data/lightmap.ts";
 import { PAD, chartsOf, chartSpans, pack, placeCharts, type Chart, type Rect } from "./lightmap.ts";
 
@@ -504,7 +505,36 @@ export async function initRack(
   const scrTex = track(new THREE.CanvasTexture(scr));
   scrTex.colorSpace = THREE.SRGBColorSpace;
   scrTex.anisotropy = maxAniso;
-  const screen = new THREE.Mesh(track(new THREE.PlaneGeometry(SW, SH)), track(new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })));
+  // The wallpaper is a photograph, and it moves (living.ts). The canvas above
+  // is a clear layer over it that holds the lock screen or the desktop.
+  const paper = document.createElement("canvas");
+  const paperTex = track(new THREE.CanvasTexture(paper));
+  paperTex.colorSpace = THREE.SRGBColorSpace;
+  paperTex.anisotropy = maxAniso;
+  const depthTex = track(new THREE.Texture());
+  const photoIn = Promise.all([
+    new Promise<void>((done) => {
+      paintWallpaper(paper, SCR, () => {
+        paperTex.needsUpdate = true;
+        phoneKey = "";
+        dirty = true;
+        done();
+      });
+    }),
+    new Promise<void>((done) => {
+      const img = new Image();
+      img.onload = () => {
+        depthTex.image = img;
+        depthTex.needsUpdate = true;
+        done();
+      };
+      // Without the map the photo simply keeps still.
+      img.onerror = () => done();
+      img.src = "/wallpaper-depth.webp";
+    }),
+  ]);
+  const screenMat = track(livingPhoto(paperTex, depthTex, scrTex));
+  const screen = new THREE.Mesh(track(new THREE.PlaneGeometry(SW, SH)), screenMat);
   screen.position.set(0, SCY, PANEL_Z + 0.0006);
   mon.add(screen);
   screen.userData.emit = "M";
@@ -534,12 +564,6 @@ export async function initRack(
     mon.add(sheen);
   }
 
-  // The wallpaper is a photograph; it repaints the screen when it arrives.
-  const paper = document.createElement("canvas");
-  paintWallpaper(paper, SCR, () => {
-    screenKey = "";
-    dirty = true;
-  });
   const initials = site.name
     .split(" ")
     .map((s) => s[0])
@@ -548,10 +572,10 @@ export async function initRack(
     .toUpperCase();
   const fmtDate = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric" });
   const clockText = (now: Date) => `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
-  /** Start a screen drawing: logical desktop pixels, wallpaper down. */
+  /** Start a screen drawing: logical desktop pixels, nothing over the photo. */
   function beginScreen() {
     sg.setTransform(SCR, 0, 0, SCR, 0, 0);
-    sg.drawImage(paper, 0, 0, DESK_W, DESK_H);
+    sg.clearRect(0, 0, DESK_W, DESK_H);
     sg.textBaseline = "alphabetic";
   }
   function drawLock(now: Date, dots: number) {
@@ -749,17 +773,29 @@ export async function initRack(
 
   // The monitor starts locked. The first visit to it types a password and
   // unlocks it; after that it stays a desktop.
+  let phoneKey = "";
   let unlocked = false;
   let unlockAt = -1;
   let typed = 0;
   /** True while the HTML desktop is laid over the screen. */
   let osOn = false;
   let screenKey = "";
+  // How much of what is drawn on the screen shows, and where that is heading.
+  let uiShow = 1;
+  let uiWant = 1;
   function drawScreen() {
     const now = new Date();
     const stamp = `${now.getHours()}:${now.getMinutes()}`;
     const key = !unlocked ? `l${stamp}:${typed}` : osOn ? "w" : `d${stamp}`;
     if (key === screenKey) return;
+    // Going from locked to unlocked, the lock screen fades off the photo
+    // before anything else is drawn on it.
+    const kind = key[0];
+    if (!reduced && screenKey && kind !== screenKey[0] && kind !== "w" && uiShow > 0.02) {
+      uiWant = 0;
+      return;
+    }
+    uiWant = 1;
     screenKey = key;
     if (!unlocked) drawLock(now, typed);
     else if (osOn) beginScreen();
@@ -895,6 +931,24 @@ export async function initRack(
   // ── succulent → AIOps, still growing ───────────────────────────────────
   // A small rosette, just showing over the rim of a ribbed grey-blue pot on
   // its saucer.
+  let leaves!: THREE.InstancedMesh;
+  const leafRest: { p: THREE.Vector3; rx: number; ry: number; s: number; inward: number }[] = [];
+  const leafAt = new THREE.Object3D();
+  leafAt.rotation.order = "YXZ";
+  /** Pose the leaves: `grown` 0 (a bud) to 1, `stir` how much they move, `open` spreads them. */
+  function poseLeaves(grown: number, stir: number, open: number, t: number) {
+    leafRest.forEach((l, i) => {
+      // The outer leaves come first.
+      const g = THREE.MathUtils.clamp(grown * 1.7 - l.inward * 0.7, 0, 1);
+      const pop = 1 - Math.pow(1 - g, 3) * Math.cos(g * 7);
+      leafAt.position.copy(l.p);
+      leafAt.rotation.set(l.rx * (0.25 + 0.75 * pop) + open * 0.2 + Math.sin(t * 1.3 + i * 1.9) * 0.035 * stir, l.ry + Math.sin(t * 0.9 + i) * 0.05 * stir, 0);
+      leafAt.scale.setScalar(Math.max(0.001, l.s * pop * (1 + open * 0.12)));
+      leafAt.updateMatrix();
+      leaves.setMatrixAt(i, leafAt.matrix);
+    });
+    leaves.instanceMatrix.needsUpdate = true;
+  }
   const plant = new THREE.Group();
   plant.position.set(-0.335, TOP, -0.285);
   rig.add(plant);
@@ -978,7 +1032,7 @@ export async function initRack(
       { x: -0.007, z: 0.003, n: 15, size: 1, lean: 0.12 },
       { x: 0.014, z: -0.008, n: 9, size: 0.68, lean: -0.2 },
     ];
-    const leaves = new THREE.InstancedMesh(leafGeo, std("#ffffff", 0.48), rosettes.reduce((a, r) => a + r.n, 0));
+    leaves = new THREE.InstancedMesh(leafGeo, std("#ffffff", 0.48), rosettes.reduce((a, r) => a + r.n, 0));
     const at = new THREE.Object3D();
     at.rotation.order = "YXZ";
     const tint = new THREE.Color();
@@ -992,6 +1046,7 @@ export async function initRack(
         at.rotation.set(1.05 - inward * 0.85 + r.lean * Math.cos(a), a, 0);
         at.scale.setScalar(r.size * (1.05 - inward * 0.5));
         at.updateMatrix();
+        leafRest.push({ p: at.position.clone(), rx: at.rotation.x, ry: a, s: at.scale.x, inward });
         leaves.setMatrixAt(li, at.matrix);
         leaves.setColorAt(li++, tint.setHSL(0.27 + inward * 0.03, 0.34 + Math.random() * 0.08, 0.32 + inward * 0.1 + Math.random() * 0.04));
       }
@@ -1283,10 +1338,11 @@ export async function initRack(
   const phoneTex = track(new THREE.CanvasTexture(phoneScr));
   phoneTex.colorSpace = THREE.SRGBColorSpace;
   phoneTex.anisotropy = maxAniso;
-  let phoneKey = "";
+  /** Picked up: it lights, shows the wallpaper, and has a message. */
+  let phoneAwake = false;
   function drawPhone() {
     const now = new Date();
-    const stamp = `${now.getHours()}:${now.getMinutes()}`;
+    const stamp = `${phoneAwake ? "on" : "off"}${now.getHours()}:${now.getMinutes()}`;
     if (stamp === phoneKey) return;
     phoneKey = stamp;
     const g = phoneScr.getContext("2d")!;
@@ -1294,12 +1350,40 @@ export async function initRack(
     const h = phoneScr.height;
     g.fillStyle = "#020203";
     g.fillRect(0, 0, w, h);
+    if (phoneAwake) {
+      // The same photograph, cropped to its peak.
+      g.drawImage(paper, 60, 0, (paper.height * w) / h, paper.height, 0, 0, w, h);
+      const dim = g.createLinearGradient(0, 0, 0, h);
+      dim.addColorStop(0, "rgba(4,16,34,0.5)");
+      dim.addColorStop(0.45, "rgba(4,16,34,0.05)");
+      dim.addColorStop(1, "rgba(4,10,20,0.55)");
+      g.fillStyle = dim;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "rgba(244,246,250,0.9)";
+      g.beginPath();
+      g.roundRect(16, 436, w - 32, 84, 20);
+      g.fill();
+      g.fillStyle = "#1fae68";
+      g.beginPath();
+      g.roundRect(30, 458, 40, 40, 11);
+      g.fill();
+      g.textAlign = "left";
+      g.fillStyle = "#fff";
+      g.font = `700 22px ${DISPLAY}`;
+      g.fillText("@", 39, 485);
+      g.fillStyle = "#14181e";
+      g.font = `700 19px ${DISPLAY}`;
+      g.fillText("Page me", 84, 473);
+      g.fillStyle = "#4b5563";
+      g.font = `500 15px ${DISPLAY}`;
+      g.fillText("Email or LinkedIn", 84, 497);
+    }
     // always-on display: dimmed date and time
     g.textAlign = "center";
-    g.fillStyle = "rgba(255,255,255,0.5)";
+    g.fillStyle = phoneAwake ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.5)";
     g.font = `500 22px ${DISPLAY}`;
     g.fillText(fmtDate.format(now).replace(",", ""), w / 2, 112);
-    g.fillStyle = "rgba(255,255,255,0.66)";
+    g.fillStyle = phoneAwake ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.66)";
     g.font = `700 88px ${DISPLAY}`;
     g.fillText(clockText(now), w / 2, 204);
     // the island
@@ -1624,9 +1708,11 @@ export async function initRack(
     for (const t of lmTex.flat()) t.needsUpdate = true;
   }
   // How bright each source is at full, and its colour.
-  const GAIN = [6.2, 520, 9, 5];
+  const GAIN = [6.2, 440, 6, 5];
   const TINT = [new THREE.Color(1, 0.7, 0.34), new THREE.Color(1, 0.71, 0.35), new THREE.Color(0.62, 0.8, 0.86), new THREE.Color(0.72, 0.8, 1)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
+  // A filament coming up or dying away is orange before it is yellow.
+  const EMBER = new THREE.Color(1, 0.4, 0.09);
   const lightNow = [0, 0, 0, 0];
   let lightSig = "";
   const instTint = new THREE.Color();
@@ -1638,7 +1724,7 @@ export async function initRack(
     lightSig = key;
     amount.forEach((a, k) => {
       lightNow[k] = a * GAIN[k] * LM.k[k];
-      lmLevel[k].value.copy(k === 3 ? instTint.copy(TINT[3]).lerp(DAYLIGHT, day) : TINT[k]).multiplyScalar(lightNow[k] * Math.PI);
+      lmLevel[k].value.copy(k === 3 ? instTint.copy(TINT[3]).lerp(DAYLIGHT, day) : k === 2 ? TINT[2] : instTint.copy(EMBER).lerp(TINT[k], Math.min(1, a))).multiplyScalar(lightNow[k] * Math.PI);
     });
     // The instanced meshes: each instance's own colour times its light.
     let keysLit = 0;
@@ -1901,6 +1987,11 @@ export async function initRack(
   let lampLLevel = 1;
   let deskUp = false;
   let overToggle: string | null = null;
+  /** The key under the pointer: it goes down as if a finger were on it. */
+  let overKey = -1;
+  let overHot: string | null = null;
+  // Air moved by the pointer or the desk; the curtain and the plant feel it.
+  let gust = 0;
   const toggleHint = (t: string) =>
     t === "lampR"
       ? `desk lamp · switch ${lampROn ? "off" : "on"}`
@@ -1915,6 +2006,7 @@ export async function initRack(
   }
   // The visitor's own keyboard works the one on the desk.
   function onKeyDown(e: KeyboardEvent) {
+    endIntro();
     const i = codeToKey.get(e.code);
     if (i === undefined) return;
     held.set(i, time);
@@ -1937,7 +2029,9 @@ export async function initRack(
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
-    return ray.intersectObjects(hitTargets, false)[0]?.object ?? null;
+    const hit = ray.intersectObjects(hitTargets, false)[0];
+    overKey = hit?.object === caps ? (hit.instanceId ?? -1) : -1;
+    return hit?.object ?? null;
   }
   function clearHover() {
     canvas.style.cursor = "";
@@ -1945,8 +2039,11 @@ export async function initRack(
   }
   function onDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    // A press during the opening skips it, and does nothing else.
+    const skipped = introOn;
+    endIntro();
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
-    dragged = false;
+    dragged = skipped;
   }
   function onMove(e: PointerEvent) {
     // At the computer the view stays square on to the screen.
@@ -1971,10 +2068,12 @@ export async function initRack(
         return;
       }
     }
-    if (e.pointerType === "touch") return;
+    if (e.pointerType === "touch" || introOn) return;
     const o = pickRaw(e);
     const h = o?.userData.hot ? byId(o.userData.hot) : null;
     overToggle = (o?.userData.toggle as string | undefined) ?? null;
+    gust = Math.min(1.6, gust + Math.abs(ptr.x - par.x) * 0.9);
+    overHot = h?.id ?? null;
     par.copy(ptr);
     canvas.style.cursor = h || overToggle ? "pointer" : selected === consoleHot ? "" : "grab";
     on.hover(overToggle ? toggleHint(overToggle) : h && h !== selected ? h.label : null, e.clientX, e.clientY);
@@ -1986,6 +2085,8 @@ export async function initRack(
   function onLeave() {
     clearHover();
     overToggle = null;
+    overKey = -1;
+    overHot = null;
     par.set(0, 0);
     dirty = true;
   }
@@ -2016,6 +2117,8 @@ export async function initRack(
   canvas.addEventListener("pointercancel", onUp);
   canvas.addEventListener("pointerleave", onLeave);
   canvas.addEventListener("click", onClick);
+  const onWheel = () => endIntro();
+  canvas.addEventListener("wheel", onWheel, { passive: true });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
@@ -2043,10 +2146,82 @@ export async function initRack(
   // Keeps the clocks current under reduced motion.
   const minute = window.setInterval(() => (dirty = true), 20_000);
 
+  // ── the opening ────────────────────────────────────────────────────────
+  // It opens inside the photograph, filling the stage: the Annapurna range
+  // from Poon Hill, moving. Then the camera draws back, and the mountains
+  // turn out to be the monitor on a desk in Ottawa. The lamps come up, the
+  // clock appears and a ripple crosses the keys. Any click, key or scroll
+  // ends it at once. Seen once a visit; after that a short version plays.
+  const HOLD = 1.5; // in the mountains
+  const PULL = 3.0; // back to the desk
+  let introT = reduced ? HOLD + PULL : 0;
+  let introOn = !reduced;
+  let introRate = 1;
+  /** Seconds since the desk came into view; what comes on, comes on by this. */
+  let room = reduced ? 99 : 0;
+  try {
+    if (sessionStorage.getItem("rack-seen")) {
+      introT = HOLD * 0.7;
+      introRate = 1.7;
+    }
+    sessionStorage.setItem("rack-seen", "1");
+  } catch {
+    /* storage blocked: the full version */
+  }
+  /** The push into the picture at the start, let go as the camera leaves. */
+  const smoothDive = () => 0.05 + 0.05 * Math.min(1, introT / HOLD) - 0.1 * smooth(THREE.MathUtils.clamp((introT - HOLD) / 1.6, 0, 1));
+  function endIntro() {
+    if (!introOn) return;
+    introOn = false;
+    stage.dataset.act = "desk";
+    room = Math.max(room, 1.2);
+  }
+  const peak = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  /** Where the camera must be for the photograph to cover the whole stage. */
+  function atPeak() {
+    peak.look.copy(consoleHot.pos);
+    const d = Math.min(SW / (2 * tanV * aspect), SH / (2 * tanV)) * 0.94;
+    peak.pos.copy(peak.look);
+    peak.pos.z += d;
+  }
+
   resize();
-  // Start pulled back and ease in.
-  camera.position.copy(home.pos).add(new THREE.Vector3(reduced ? 0 : -0.2, reduced ? 0 : 0.12, reduced ? 0 : 1.0));
+  // The camera proper. What is drawn adds a little life to it (see below).
+  const cam = home.pos.clone();
   look.copy(home.look);
+  if (introOn) {
+    atPeak();
+    cam.copy(peak.pos);
+    look.copy(peak.look);
+    stage.dataset.act = "peak";
+  } else stage.dataset.act = "desk";
+  if (introOn) uiShow = 0;
+  const camV = new THREE.Vector3();
+  const lookV = new THREE.Vector3();
+  const goal = new THREE.Vector3();
+  /** Move `v` to `to` like a heavy thing on a damped spring: it starts gently and lands without a bump. */
+  function glide(v: THREE.Vector3, to: THREE.Vector3, vel: THREE.Vector3, st: number, dt: number) {
+    const w = 2 / st;
+    const x = w * dt;
+    const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    for (const c of ["x", "y", "z"] as const) {
+      const d = v[c] - to[c];
+      const tmp = (vel[c] + w * d) * dt;
+      vel[c] = (vel[c] - w * tmp) * e;
+      v[c] = to[c] + (d + tmp) * e;
+    }
+  }
+  const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+  let arc = 0;
+  let life = 0;
+  let alive = 0;
+  let dive = 0;
+  let pick = 0; // the phone, 0 on the mat to 1 in hand
+  let pickV = 0;
+  let open = 0; // the plant, spread when looked at
+  let waveAt = reduced ? -9 : 99; // when the ripple over the keys began, in room time
+  let waveX = 0.5;
+  let sway = 0;
 
   const orbitOff = new THREE.Vector3();
   const corner = new THREE.Vector3();
@@ -2069,7 +2244,6 @@ export async function initRack(
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   const shadeMat = shade.material as THREE.MeshBasicMaterial;
-  const screenMat = screen.material as THREE.MeshBasicMaterial;
   const clock = new THREE.Clock();
   let time = 0;
   let raf = 0;
@@ -2089,7 +2263,6 @@ export async function initRack(
       settle -= dt;
       dirty = false;
     }
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2);
     const using = selected === consoleHot;
 
     // The desk motor: a steady climb, eased at both ends. The camera, the
@@ -2102,6 +2275,7 @@ export async function initRack(
       hangLead(rigY);
       legMid.position.y = rigY / 2;
       slideLight(rigY);
+      gust = Math.min(1.2, gust + dt * 1.5);
       place();
     }
 
@@ -2109,12 +2283,12 @@ export async function initRack(
     // then it unlocks.
     if (using && !unlocked && unlockAt >= 0) {
       const since = time - unlockAt;
-      const n = reduced ? 8 : THREE.MathUtils.clamp(Math.floor((since - 0.75) / 0.085), 0, 8);
+      const n = reduced ? 8 : THREE.MathUtils.clamp(Math.floor((since - 0.35) / 0.07), 0, 8);
       if (n > typed) {
         typed = n;
         keyDown[letterKeys[(Math.random() * letterKeys.length) | 0]] = 1;
       }
-      if (reduced || since > 1.6) {
+      if (reduced || since > 1.1) {
         unlocked = true;
         consoleHot.label = "monitor · use the computer";
       }
@@ -2139,17 +2313,54 @@ export async function initRack(
     const yaw0 = Math.atan2(orbitOff.x, orbitOff.z) + orbit.nowYaw;
     const pitch0 = Math.min(1.45, Math.atan2(orbitOff.y, flat) + orbit.nowPitch);
     orbitOff.set(Math.sin(yaw0) * Math.cos(pitch0) * len, Math.sin(pitch0) * len, Math.cos(yaw0) * Math.cos(pitch0) * len);
-    camera.position.x += (want.look.x + orbitOff.x + px - camera.position.x) * k;
-    camera.position.y += (want.look.y + orbitOff.y + py - camera.position.y) * k;
-    camera.position.z += (want.look.z + orbitOff.z - camera.position.z) * k;
+    goal.copy(want.look).add(orbitOff);
+    goal.x += px;
+    goal.y += py;
     // Stay in front of the wall however far the view is dragged.
-    camera.position.z = Math.max(camera.position.z, WALL_Z + 0.3);
-    look.lerp(want.look, k);
+    goal.z = Math.max(goal.z, WALL_Z + 0.3);
+    if (introOn) {
+      introT += dt * introRate;
+      const t = THREE.MathUtils.clamp((introT - HOLD) / PULL, 0, 1);
+      const e = smooth(t);
+      atPeak();
+      // Drawing back starts slowly, so the frame of the monitor slides in as
+      // a surprise; it swings a little to the left on the way.
+      cam.lerpVectors(peak.pos, home.pos, e);
+      cam.z = peak.pos.z * Math.pow(home.pos.z / peak.pos.z, e);
+      cam.x -= Math.sin(e * Math.PI) * 0.1;
+      cam.y += Math.sin(e * Math.PI) * 0.05;
+      look.lerpVectors(peak.look, home.look, smooth(Math.min(1, t * 1.1)));
+      if (t > 0.34 && stage.dataset.act === "peak") stage.dataset.act = "desk";
+      if (t > 0.34) room += dt * introRate;
+      if (t >= 1) introOn = false;
+    } else {
+      room += dt;
+      if (reduced) {
+        cam.copy(goal);
+        look.copy(want.look);
+      } else {
+        glide(cam, goal, camV, drag?.moved ? 0.16 : 0.36, dt);
+        glide(look, want.look, lookV, drag?.moved ? 0.16 : 0.3, dt);
+      }
+      cam.z = Math.max(cam.z, WALL_Z + 0.3);
+    }
+    // On top of that, a held camera: it rises a touch as it travels, leans
+    // into a sideways move, and is never quite still. None of it at the
+    // computer, where the desktop has to sit exactly on the screen.
+    camera.position.copy(cam);
+    if (!reduced) {
+      const speed = Math.hypot(camV.x, camV.z);
+      arc += ((using ? 0 : Math.min(0.06, speed * 0.05)) - arc) * (1 - Math.exp(-dt * 6));
+      alive += ((using ? 0 : introOn ? 0.5 : 1) - alive) * (1 - Math.exp(-dt * 4));
+      camera.position.y += arc + (Math.sin(time * 0.53) * 0.0022 + Math.sin(time * 0.91 + 1) * 0.0011) * alive;
+      camera.position.x += (Math.sin(time * 0.41 + 2) * 0.003 + Math.sin(time * 0.77) * 0.0012) * alive;
+    }
     camera.lookAt(look);
+    if (!reduced && !using) camera.rotateZ(THREE.MathUtils.clamp(-camV.x * 0.02, -0.03, 0.03));
 
     // Once the camera has arrived at the unlocked screen, the HTML desktop
     // goes over it and is kept glued to it from then on.
-    const arrived = camera.position.distanceTo(want.pos) < 0.05 && Math.abs(orbit.nowYaw) + Math.abs(orbit.nowPitch) < 0.02;
+    const arrived = !introOn && cam.distanceTo(want.pos) < 0.035 && Math.abs(orbit.nowYaw) + Math.abs(orbit.nowPitch) < 0.02;
     const show = using && unlocked && (osOn || arrived);
     if (show) {
       camera.updateMatrixWorld();
@@ -2164,7 +2375,10 @@ export async function initRack(
       for (let i = 0; i < keyDown.length; i++) {
         const since = held.get(i);
         if (since !== undefined && time - since > 2.5) held.delete(i);
-        const to = held.has(i) ? 1 : 0;
+        // A ripple runs out across the board from where it began.
+        const away = Math.hypot(keys[i].x - waveX * KEYS_W, (keys[i].r - 2.5) * 1.4);
+        const crest = (room - waveAt) * 15 - away;
+        const to = held.has(i) || i === overKey || (crest > 0 && crest < 1.6) ? 1 : 0;
         if (keyDown[i] !== to) {
           keyDown[i] += (to - keyDown[i]) * kk;
           if (Math.abs(to - keyDown[i]) < 0.02) keyDown[i] = to;
@@ -2177,33 +2391,62 @@ export async function initRack(
       if (moved) caps.instanceMatrix.needsUpdate = true;
     }
 
-    // Light. The opening beat: the room is dim, the table lamp stutters on,
-    // the desk lamp follows, and the monitor wakes.
+    // Light. In the opening the mountains light the room on their own. Then
+    // the table lamp stutters and catches, and the desk lamp follows.
     const wantDay = document.documentElement.getAttribute("data-theme") === "light" ? 1 : 0;
     day += (wantDay - day) * (reduced ? 1 : 1 - Math.exp(-dt * 4));
-    const ease = reduced ? 1 : 1 - Math.exp(-dt * 12);
-    lampRLevel += ((lampROn && (reduced || time > 1.25) ? 1 : 0) - lampRLevel) * ease;
-    lampLLevel += ((lampLOn ? 1 : 0) - lampLLevel) * ease;
-    const ramp = (t0: number, dur: number) => (reduced ? 1 : THREE.MathUtils.clamp((time - t0) / dur, 0, 1));
-    const flick = reduced || time > 1.15 ? 1 : Math.sin(time * 85) > -0.2 ? 1 : 0.3;
-    const L = ramp(0.55, 0.1) * flick * lampLLevel;
+    // Lamps come up faster than they die away.
+    const warm = (now: number, on: boolean) => now + ((on ? 1 : 0) - now) * (reduced ? 1 : 1 - Math.exp(-dt * (on ? 9 : 5)));
+    lampLLevel = warm(lampLLevel, lampLOn && room > 0.35 && (room > 0.95 || Math.sin(room * 47) > 0.1));
+    lampRLevel = warm(lampRLevel, lampROn && room > 1.25);
+    const L = lampLLevel;
     const R = lampRLevel;
-    const S = ramp(1.9, 0.8);
+    const S = 1;
     setLight(L, R, S, day);
-    shadeMat.color.setRGB(0.2 + 0.8 * L, 0.19 + 0.66 * L, 0.17 + 0.36 * L);
-    bulbLMat.color.setRGB(0.16 + 1.7 * L, 0.14 + 1.2 * L, 0.1 + 0.5 * L);
-    bulbRMat.color.setRGB(0.2 + 1.9 * R, 0.18 + 1.3 * R, 0.14 + 0.5 * R);
-    screenMat.color.setScalar(S);
+    shadeMat.color.setRGB(0.2 + 0.8 * L, 0.17 + 0.68 * L * (0.7 + 0.3 * L), 0.14 + 0.39 * L * L);
+    bulbLMat.color.setRGB(0.16 + 1.7 * L, 0.14 + 1.2 * L * (0.5 + 0.5 * L), 0.1 + 0.5 * L * L);
+    bulbRMat.color.setRGB(0.2 + 1.9 * R, 0.18 + 1.3 * R * (0.5 + 0.5 * R), 0.14 + 0.5 * R * R);
+    if (!reduced && waveAt === 99 && room > 1.7) waveAt = room;
+
+    // The photograph lives, except while the desktop is laid over it.
+    if (!reduced && !osOn) life += dt;
+    uiShow = reduced ? 1 : uiShow + ((introOn && room < 0.9 ? 0 : uiWant) - uiShow) * (1 - Math.exp(-dt * 7));
+    dive += ((introOn ? smoothDive() : using && !unlocked ? 0.02 : 0) - dive) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+    screenMat.uniforms.uTime.value = life;
+    screenMat.uniforms.uLife.value = reduced || !depthTex.image ? 0 : 1;
+    screenMat.uniforms.uUi.value = uiShow;
+    screenMat.uniforms.uDive.value = dive;
+    screenMat.uniforms.uView.value.set(
+      THREE.MathUtils.clamp((camera.position.x - consoleHot.pos.x) / SW, -1.1, 1.1) + (introOn ? Math.sin(introT * 0.5) * 0.25 : 0),
+      THREE.MathUtils.clamp((camera.position.y - consoleHot.pos.y - rigY) / SW, -0.6, 0.6),
+    );
+
+    // Things on the desk answer: the phone is picked up, the plant opens.
+    if (!reduced) {
+      const held1 = selected?.id === "contact" ? 1 : 0;
+      pickV += ((held1 - pick) * 60 - pickV * 11) * dt;
+      pick += pickV * dt;
+      open += ((selected?.id === "aiops" ? 1 : overHot === "aiops" ? 0.4 : 0) - open) * (1 - Math.exp(-dt * 4));
+      gust *= Math.exp(-dt * 1.1);
+      if (!osOn) poseLeaves(THREE.MathUtils.clamp((room - 0.9) / 1.3, 0, 1), 1 + gust * 2.5, open, time);
+    } else pick = 0;
+    phone.position.y = ON_MAT + Math.max(0, pick) * 0.05;
+    phone.rotation.x = pick * 0.42;
+    phone.rotation.z = pick * -0.05;
+    const wake = reduced ? selected?.id === "contact" : pick > 0.25;
+    if (wake !== phoneAwake) phoneAwake = wake;
     (scene.background as THREE.Color).copy(bgDark).lerp(bgLight, day);
     (scene.fog as THREE.Fog).color.copy(scene.background as THREE.Color);
 
     // The curtain moves a little in the draught.
-    if (!reduced && curtain) {
+    sway += dt * (1 + gust * 0.8);
+    if (!reduced && curtain && !osOn) {
       const cp = curtain.attributes.position;
       for (let i = 0; i < cp.count; i++) {
         const x = cp.getX(i);
         const free = 1 - 0.75 * (cp.getY(i) / CURTAIN_H); // the hem moves more than the top
-        cp.setZ(i, fold(x) + Math.sin(time * 0.7 + x * 3.2) * 0.008 * free);
+        // However hard it blows, the cloth stays this side of the wall.
+        cp.setZ(i, Math.max(-0.031, fold(x) + (Math.sin(sway * 0.7 + x * 3.2) * 0.008 + Math.sin(sway * 1.9 - x * 6) * 0.006 * gust) * (1 + gust * 0.6) * free));
       }
       cp.needsUpdate = true;
     }
@@ -2242,13 +2485,15 @@ export async function initRack(
       }
     }
   }
-  // Wait for the baked light, but not for ever.
-  await Promise.race([lightmapsIn, new Promise((done) => setTimeout(done, 6000))]);
+  // Wait for the baked light and the photograph, but not for ever.
+  await Promise.race([Promise.all([lightmapsIn, photoIn]), new Promise((done) => setTimeout(done, 6000))]);
   frame();
 
   return {
     select(id) {
       const next = byId(id);
+      if (next) endIntro();
+      if (next?.id === "stack") waveAt = room + 0.25;
       // Sitting down at a locked monitor starts the unlock; walking away
       // before it finishes leaves it locked.
       if (!unlocked) {
@@ -2272,6 +2517,8 @@ export async function initRack(
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("wheel", onWheel);
+      delete stage.dataset.act;
       canvas.removeEventListener("webglcontextrestored", onRestore);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
