@@ -18,7 +18,6 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -384,40 +383,63 @@ export async function initRack(
 
   // The curtain on the right: heavy blue-grey fabric from ceiling to floor,
   // coming in behind the end of the desk. It sways a little.
-  let curtain: THREE.BufferGeometry | null = null;
   const CURTAIN_X = 1.39;
   const CURTAIN_H = 3.2;
   // Gathered cloth: no two pleats the same width or depth.
-  const fold = (x: number) =>
-    Math.sin(x * 31 + 1.5 * Math.sin(x * 6.3) + 0.8 * Math.sin(x * 14.1)) * (0.021 + 0.007 * Math.sin(x * 9.7 + 2)) + Math.sin(x * 11 + 1) * 0.012;
+  // Heavy linen: a few broad, soft folds, no two alike, that lean and open
+  // out toward the floor.
+  const fold = (x: number, y: number) => {
+    const low = 1 - y / CURTAIN_H;
+    const u = x + 0.05 * low * Math.sin(x * 4 + 1);
+    return (
+      Math.sin(u * 23 + 1.6 * Math.sin(u * 5.1 + 0.4) + low * 0.7) * (0.024 + 0.01 * Math.sin(u * 7.3 + 2)) * (0.75 + 0.35 * low) +
+      Math.sin(u * 9 + 1 - low) * 0.013 +
+      Math.sin(u * 57 + 2 * Math.sin(u * 13) + y * 2.2) * 0.0035
+    );
+  };
+  const air = { uSway: { value: 0 }, uGust: { value: 0 } };
   {
-    const cols = Array.from({ length: 241 }, (_, i) => -0.85 + (i / 240) * 1.7);
+    const cols = Array.from({ length: 281 }, (_, i) => -0.85 + (i / 280) * 1.7);
+    const rows = [0, UNDER, 0.85, 1.15, 1.45, 1.8, 2.2, 2.7, CURTAIN_H];
     const geo = sheet(
       cols,
-      [0, UNDER, CURTAIN_H],
-      cols.map((_, i) => i / 240),
-      [1, 1 - UNDER / CURTAIN_H, 0],
-      (x, y) => [(x / 1.7 + 0.5) * 9, (y / CURTAIN_H) * 16],
+      rows,
+      cols.map((_, i) => i / 280),
+      rows.map((y) => 1 - y / CURTAIN_H),
+      (x, y) => [(x / 1.7 + 0.5) * 9.5, (y / CURTAIN_H) * 18],
     );
     const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, fold(p.getX(i)));
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.max(-0.053, fold(p.getX(i), p.getY(i))));
     geo.computeVertexNormals();
-    const weave = tex(256, 256, (g, w, h) => {
-      g.fillStyle = "#ffffff";
+    // The weave: thick and thin threads both ways, with slubs in them.
+    const weave = tex(512, 512, (g, w, h) => {
+      g.fillStyle = "#8d8d8d";
       g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 9000; i++) {
-        g.fillStyle = `rgba(0,0,0,${Math.random() * 0.07})`;
-        g.fillRect(Math.random() * w, Math.random() * h, 1, 2 + Math.random() * 5);
+      for (const across of [true, false]) {
+        for (let y = 0; y < h; y += 3) {
+          let x = -Math.random() * 60;
+          while (x < w) {
+            const len = 14 + Math.random() * 70;
+            const l = Math.random();
+            g.fillStyle = l > 0.5 ? `rgba(255,255,255,${(l - 0.5) * 0.3})` : `rgba(0,0,0,${(0.5 - l) * 0.34})`;
+            const t = Math.random() < 0.07 ? 3.4 : 1.9;
+            if (across) g.fillRect(x, y, len, t);
+            else g.fillRect(y, x, t, len);
+            x += len;
+          }
+        }
       }
     });
     weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-    const m = new THREE.Mesh(geo, track(new THREE.MeshStandardMaterial({ color: "#7f8b9b", map: weave, roughness: 0.94, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.25 })));
+    const cloth = track(new THREE.MeshStandardMaterial({ color: "#eef2fa", map: weave, roughness: 0.93, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.1 }));
+    cloth.userData.bake = "#5f6672";
+    cloth.userData.sway = air;
+    const m = new THREE.Mesh(geo, cloth);
     m.position.set(CURTAIN_X, 0, WALL_Z + 0.058);
-    m.userData.lmSize = [470, 780];
+    m.userData.lmSize = [560, 700];
     m.userData.lmRise = CURTAIN_H;
     m.userData.bakeRole = "curtain";
     scene.add(m);
-    curtain = geo;
   }
 
   // ── desk ───────────────────────────────────────────────────────────────
@@ -944,16 +966,16 @@ export async function initRack(
     const FOOT = 0.0011;
     const lidH = 0.0036;
     const baseH = h - lidH - 0.0004 - FOOT;
-    const base = slab(w, d, baseH, r, metal, 0, FOOT + baseH / 2, 0, parent, 0.0024);
+    const base = slab(w, d, baseH, r, metal, 0, FOOT + baseH / 2, 0, parent, Math.min(0.0032, baseH * 0.42));
     slab(w - 0.0022, d - 0.0022, 0.0008, r - 0.001, black, 0, FOOT + baseH + 0.0002, 0, parent, 0.0002);
     const lid = slab(w, d, lidH, r, metal, 0, h - lidH / 2, 0, parent, 0.00085);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(0.0065, 0.006, FOOT * 2, black, sx * (w / 2 - 0.028), FOOT, sz * (d / 2 - 0.026), parent, 20);
-    rbox(0.05, 0.0013, 0.0022, 0.0006, black, 0, FOOT + baseH - 0.0004, d / 2 - 0.0009, parent);
+    rbox(0.062, 0.0017, 0.0026, 0.0008, black, 0, FOOT + baseH - 0.0006, d / 2 - 0.001, parent);
     rbox(w * 0.76, 0.0024, 0.002, 0.0008, black, 0, FOOT + baseH, -d / 2 + 0.0009, parent);
     for (const [sx, z, len] of [[-1, -0.052, 0.013], [-1, -0.03, 0.0085], [-1, -0.013, 0.0085], [1, -0.05, 0.014], [1, -0.024, 0.0085]]) {
       rbox(0.0012, 0.0026, len, 0.0006, black, sx * (w / 2 - 0.00035), FOOT + baseH * 0.52, z - d * 0.12, parent);
     }
-    lidMark(0.034, mark, parent, h + 0.00006);
+    lidMark(0.045, mark, parent, h + 0.00006);
     return [base, lid];
   }
   // The space-black 14-inch Pro docked on the monitor's base, lid shut.
@@ -962,27 +984,9 @@ export async function initRack(
     const pro = new THREE.Group();
     pro.position.set(DOCK.x, DOCK.y, DOCK.z);
     rig.add(pro);
-    const mark = std("#5a5b60", 0.12, 0.9);
-    macbook(0.3126, 0.2212, 0.0155, 0.0135, alloy("#43444a", 0.38), mark, pro).forEach((m) => markHot(m, "console"));
-    // Two leads rise out of its right side and drop to the other laptop.
-    const cable = std("#0e0f10", 0.48);
-    for (const [dz, up] of [[0, 0.031], [0.021, 0.024]]) {
-      tube(
-        [
-          [0.163, DOCK.y + 0.0078, -0.262 + dz],
-          [0.1705, DOCK.y + up * 0.72, -0.258 + dz],
-          [0.179, DOCK.y + up, -0.251 + dz],
-          [0.1885, DOCK.y + up * 0.62, -0.243 + dz],
-          [0.196, TOP + 0.0088, -0.2365 + dz * 0.97],
-          [0.206, TOP + 0.006, -0.234 + dz * 0.95],
-        ],
-        0.0022,
-        cable,
-        rig,
-        72,
-      );
-      rbox(0.012, 0.0062, 0.0095, 0.0022, cable, 0.159, DOCK.y + 0.0078, -0.262 + dz);
-    }
+    const mark = std("#a2a3a8", 0.16, 0.6);
+    macbook(0.3126, 0.2212, 0.0155, 0.0135, alloy("#5c5d64", 0.36), mark, pro).forEach((m) => markHot(m, "console"));
+    // It is on its own: nothing is plugged into it.
   }
 
   // ── table lamp (left) ──────────────────────────────────────────────────
@@ -1311,9 +1315,10 @@ export async function initRack(
         [AD.x + 0.03, ON_MAT + 0.0022, AD.z + 0.125],
         [AD.x + 0.075, ON_MAT + 0.0022, AD.z + 0.1],
         [AD.x + 0.1, TOP + 0.004, AD.z + 0.02],
-        [AD.x + 0.112, TOP + 0.0035, -0.19],
-        [-0.172, TOP + 0.006, -0.238],
-        [-0.157, DOCK.y + 0.006, -0.245],
+        [AD.x + 0.098, TOP + 0.0035, -0.2],
+        [-0.215, TOP + 0.0032, -0.3],
+        [-0.222, TOP + 0.004, -0.392],
+        [-0.224, TOP - 0.05, -0.412],
       ],
       0.0019,
       std("#ebe9e4", 0.5),
@@ -1725,36 +1730,115 @@ export async function initRack(
   markHot(kbBody, "stack");
   markHot(rest, "stack");
 
-  // The mouse: 107 × 61 × 38 mm, highest behind the middle, in graphite with
-  // a darker rubber band round the sides.
+  // The mouse: a satin shell set into a rubber body whose walls stand almost
+  // upright; the buttons are split up to the wheel.
   {
     const mouse = new THREE.Group();
-    mouse.position.set(0.265, ON_MAT, 0.16);
-    mouse.rotation.y = 0.16;
+    mouse.position.set(0.265, ON_MAT, 0.165);
+    mouse.rotation.y = 0.22;
     rig.add(mouse);
-    const geo = track(new THREE.SphereGeometry(1, 56, 36));
-    const p = geo.attributes.position;
-    const shade = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      const z = p.getZ(i); // +z is the palm end
-      const high = 0.76 + 0.24 * Math.cos((z - 0.28) * 1.85);
-      const wide = 1 - 0.13 * Math.max(0, -z) ** 2;
-      // Steeper sides than a ball has. It is widest a little above the mat
-      // and tucks in underneath.
-      const side = Math.sign(x) * Math.abs(x) ** 0.8;
-      const tuck = y < 0 ? 1 - 0.17 * Math.min(1, -y * 2) : 1;
-      const Y = y > 0 ? 0.007 + y ** 0.85 * high * 0.031 : 0.007 * Math.max(0, 1 + y * 2);
-      p.setXYZ(i, side * wide * tuck * 0.0305, Y, z * tuck * 0.0535);
-      const band = THREE.MathUtils.smoothstep(y, 0.1, 0.28);
-      shade.set([0.55 + 0.45 * band, 0.55 + 0.45 * band, 0.57 + 0.43 * band], i * 3);
+    const HALF = 0.0535;
+    /** Its outline from above: widest behind the middle, narrower in front. */
+    const edge = (a: number): [number, number] => {
+      const c = Math.cos(a);
+      const v = Math.sin(a); // +z is the palm end
+      const z = Math.sign(v) * Math.abs(v) ** 0.86 * HALF;
+      const t = z / HALF;
+      return [Math.sign(c) * Math.abs(c) ** 0.8 * (0.0302 - 0.0042 * Math.max(0, -t) ** 1.6 - 0.001 * Math.max(0, t)), z];
+    };
+    const rimAt = (z: number) => 0.0225 + 0.0022 * Math.cos((z / HALF - 0.2) * 2.1) - 0.0035 * Math.max(0, -z / HALF) ** 2;
+    const domeAt = (r: number, z: number) => rimAt(z) + 0.0004 + 0.0118 * Math.max(0, 1 - r ** 2.3) ** 0.86;
+    const ROUND = 96;
+    const ringed = (rings: number, at: (a: number, r: number) => [number, number, number], par: (a: number, r: number, x: number, z: number) => [number, number], mat: THREE.Material, up: boolean) => {
+      const pos: number[] = [];
+      const lm: number[] = [];
+      const idx: number[] = [];
+      for (let r = 0; r <= rings; r++)
+        for (let i = 0; i <= ROUND; i++) {
+          const q = at((i / ROUND) * Math.PI * 2, r / rings);
+          pos.push(...q);
+          lm.push(...par(i / ROUND, r / rings, q[0], q[2]));
+          if (r && i) {
+            const b = r * (ROUND + 1) + i;
+            const c = b - ROUND - 1;
+            if (up) idx.push(c - 1, c, b - 1, c, b, b - 1);
+            else idx.push(c - 1, b - 1, c, c, b - 1, b);
+          }
+        }
+      const geo = track(new THREE.BufferGeometry());
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(lm, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      geo.userData.lmParam = new Float32Array(lm);
+      const m = new THREE.Mesh(geo, mat);
+      mouse.add(m);
+      return m;
+    };
+    const rubber = std("#323234", 0.66);
+    const satin = std("#55565a", 0.34, 0.1);
+    satin.bumpMap = blasted;
+    satin.bumpScale = 0.05;
+    // The walls, from the foot up to the rim and over its narrow lip.
+    const wall: [number, number][] = [[0.9, 0], [0.955, 0.03], [0.985, 0.12], [0.99, 0.35], [0.985, 0.62], [0.985, 0.85], [0.98, 0.95], [0.962, 0.995], [0.94, 1], [0.922, 0.985], [0.915, 0.95]];
+    ringed(
+      wall.length - 1,
+      (a, r) => {
+        const [k, h] = wall[Math.round(r * (wall.length - 1))];
+        const [x, z] = edge(a);
+        return [x * k, 0.0008 + h * rimAt(z), z * (0.5 + 0.5 * k)];
+      },
+      (a, r) => [a, r],
+      rubber,
+      false,
+    );
+    ringed(
+      22,
+      (a, r) => {
+        const [x, z] = edge(a);
+        const q = Math.max(0.002, r) * 0.93;
+        return [x * q, domeAt(r, z * q), z * q];
+      },
+      (_a, _r, x, z) => [x / 0.064 + 0.5, z / 0.112 + 0.5],
+      satin,
+      true,
+    );
+    const topAt = (x: number, z: number) => {
+      const [ex, ez] = edge(Math.atan2(z / HALF, x / 0.03));
+      return domeAt(Math.min(1, Math.hypot(x, z) / Math.hypot(ex, ez) / 0.93), z);
+    };
+    // Button split, wheel in its slot, and the maker's mark.
+    const dark = std("#0c0c0d", 0.7);
+    tube(Array.from({ length: 9 }, (_, i): [number, number, number] => [0, topAt(0, -0.047 + i * 0.0042) + 0.00005, -0.047 + i * 0.0042]), 0.00034, dark, mouse, 40);
+    rbox(0.0082, 0.006, 0.0205, 0.0026, dark, 0, topAt(0, -0.031) - 0.0024, -0.031, mouse).rotation.x = -0.24;
+    const wheel = cyl(0.0098, 0.0098, 0.0058, std("#5a5b5e", 0.55), 0, topAt(0, -0.031) - 0.0062, -0.031, mouse, 48);
+    wheel.rotation.z = Math.PI / 2;
+    for (const wx of [-0.0021, 0.0021]) {
+      const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(0.0098, 0.0005, 8, 48)), dark);
+      hoop.rotation.y = Math.PI / 2;
+      hoop.position.copy(wheel.position).setX(wx);
+      mouse.add(hoop);
     }
-    geo.setAttribute("color", new THREE.BufferAttribute(shade, 3));
-    geo.computeVertexNormals();
-    const body = new THREE.Mesh(geo, track(new THREE.MeshStandardMaterial({ color: "#6b6f77", roughness: 0.42, vertexColors: true })));
-    mouse.add(body);
-    cyl(0.0078, 0.0078, 0.0062, std("#8a8e96", 0.4, 0.3), 0, 0.0262, -0.026, mouse, 24).rotation.z = Math.PI / 2;
+    const logo = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.0135, 0.0068)),
+      track(
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          depthWrite: false,
+          map: tex(256, 128, (g, w, h) => {
+            g.fillStyle = "rgba(200,202,206,0.62)";
+            g.font = `500 92px ${DISPLAY}`;
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText("logi", w / 2, h / 2 - 6);
+          }),
+        }),
+      ),
+    );
+    const LZ = 0.012;
+    logo.rotation.x = -Math.PI / 2 + Math.atan2(topAt(0, LZ - 0.003) - topAt(0, LZ + 0.003), 0.006);
+    logo.position.set(0, topAt(0, LZ) + 0.0003, LZ);
+    mouse.add(logo);
   }
 
   // ── laptop + glasses → signals ─────────────────────────────────────────
@@ -1765,17 +1849,33 @@ export async function initRack(
   rig.add(lap);
   // A 15-inch Air: 340 × 238 × 11.5 mm.
   const LAP_T = 0.0115;
-  macbook(0.3404, 0.2376, LAP_T, 0.0135, alloy("#d3d3d2", 0.4), std("#9a9b9d", 0.1, 0.95), lap).forEach((m) => markHot(m, "signals"));
+  macbook(0.3404, 0.2376, LAP_T, 0.0135, alloy("#d3d3d2", 0.4), std("#6f7073", 0.1, 0.8), lap).forEach((m) => markHot(m, "signals"));
   {
-    // The two leads end in its left side; one plug has its charging light on.
-    const plug = std("#101112", 0.42);
-    for (const z of [-0.074, -0.054]) {
-      rbox(0.0135, 0.0056, 0.0105, 0.0021, plug, -0.1765, 0.0062, z, lap);
-      cyl(0.0027, 0.0031, 0.011, plug, -0.188, 0.006, z, lap, 20).rotation.z = Math.PI / 2;
-    }
+    // Two leads end in its left side. The thin one is the MagSafe charger, a
+    // small flat head with its light on; the other, with the long plug, is
+    // the monitor's USB-C. Both come round from behind the docked laptop: one
+    // up over the back edge of the desk, one down from the monitor.
+    const plug = std("#161719", 0.4);
+    const braid = std("#1d1e21", 0.7);
+    const rubberLead = std("#0f1011", 0.46);
+    const MAG = -0.079;
+    const USB = -0.052;
+    rbox(0.0072, 0.0052, 0.0172, 0.0024, plug, -0.1737, 0.0064, MAG, lap);
+    cyl(0.0019, 0.0025, 0.006, plug, -0.1798, 0.0064, MAG, lap, 20).rotation.z = Math.PI / 2;
+    rbox(0.0026, 0.0026, 0.0084, 0.0012, std("#a9abad", 0.25, 0.8), -0.1709, 0.0062, USB, lap);
+    rbox(0.021, 0.0062, 0.0108, 0.0028, plug, -0.1822, 0.0062, USB, lap);
+    cyl(0.0024, 0.0031, 0.011, plug, -0.1975, 0.0062, USB, lap, 20).rotation.z = Math.PI / 2;
+    // Paths are on the desk; bring them into the laptop's own frame.
+    lap.updateMatrixWorld(true);
+    const here = (x: number, y: number, z: number): [number, number, number] => {
+      const v = lap.worldToLocal(new THREE.Vector3(x, y, z));
+      return [v.x, v.y, v.z];
+    };
+    tube([here(0.03, TOP - 0.05, -0.415), here(0.045, TOP + 0.006, -0.402), here(0.09, TOP + 0.003, -0.372), here(0.135, TOP + 0.019, -0.327), here(0.163, TOP + 0.031, -0.29), here(0.186, TOP + 0.02, -0.263), [-0.196, 0.0082, MAG - 0.004], [-0.182, 0.0064, MAG]], 0.0017, braid, lap, 96);
+    tube([here(0.03, TOP + 0.2, -0.315), here(0.042, TOP + 0.1, -0.335), here(0.075, TOP + 0.022, -0.34), here(0.125, TOP + 0.03, -0.305), here(0.153, TOP + 0.041, -0.273), here(0.173, TOP + 0.024, -0.247), [-0.214, 0.0078, USB - 0.003], [-0.202, 0.0062, USB]], 0.0024, rubberLead, lap, 96);
     const led = new THREE.Mesh(track(new THREE.CircleGeometry(0.0008, 12)), track(new THREE.MeshBasicMaterial({ color: "#4dff8a", toneMapped: false })));
     led.rotation.x = -Math.PI / 2;
-    led.position.set(-0.1755, 0.00905, -0.074);
+    led.position.set(-0.1737, 0.00905, MAG);
     lap.add(led);
   }
   {
@@ -1784,7 +1884,7 @@ export async function initRack(
     const frame = std("#0d0e10", 0.3);
     const LENS = { w: 0.026, h: 0.0205, x: 0.0325 };
     const gl = new THREE.Group();
-    gl.position.set(0.0, LAP_T + 0.0162, 0.045);
+    gl.position.set(-0.052, LAP_T + 0.0162, 0.068);
     gl.rotation.order = "YXZ";
     gl.rotation.set(-0.96, 0.14, 0);
     lap.add(gl);
@@ -2084,6 +2184,12 @@ export async function initRack(
     eL *= GRAIN( dL ); eR *= GRAIN( dR ); eM *= GRAIN( dM );
     // Frosted plastic: light goes in and comes out again round the edges.
     irradiance += ( eL + eR + eM + eA ) * ( 1.0 + uFrost * ( 0.15 + 1.1 * pow( 1.0 - abs( dot( wN, wV ) ), 2.0 ) ) );
+    #ifdef CLOTH
+      // The curtain hangs beside the open room, whose dusk comes in from the
+      // left: it lights one flank of every fold and leaves the other in shade.
+      float flank = max( 0.0, dot( wG, normalize( vec3( -0.78, 0.12, 0.62 ) ) ) );
+      irradiance += ( uLmA * 0.62 + uLmL * 0.05 + uLmR * 0.0011 ) * 0.17 * ( 0.12 + flank * flank * 0.95 ) * smoothstep( 3.4, 0.4, wPos.y );
+    #endif
     {
       // Lamps: a bulb has size, so its highlight is never tighter than it is.
       PhysicalMaterial m2 = material;
@@ -2124,9 +2230,21 @@ export async function initRack(
       shader.uniforms.uScrLevel = scrLevel;
       shader.uniforms.uFrost = { value: (mat.userData.frost as number | undefined) ?? 0 };
       shader.vertexShader = "varying vec3 vWPos;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      if (mat.userData.sway) {
+        // The curtain stirs in the draught, the hem more than the top; however
+        // hard it blows, it stays this side of the wall.
+        Object.assign(shader.uniforms, mat.userData.sway);
+        shader.fragmentShader = "#define CLOTH\n" + shader.fragmentShader;
+        shader.vertexShader = "uniform float uSway; uniform float uGust;\n" + shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          transformed.z += ( sin( uSway * 0.7 + position.x * 3.2 ) * 0.008 + sin( uSway * 1.9 - position.x * 6.0 ) * 0.006 * uGust ) * ( 1.0 + uGust * 0.6 ) * ( 1.0 - 0.75 * position.y / ${CURTAIN_H.toFixed(1)} );
+          transformed.z = max( transformed.z, -0.053 );`,
+        );
+      }
       shader.fragmentShader = LM_HEAD + shader.fragmentShader.replace("#include <lights_fragment_maps>", LM_CHUNK);
     };
-    mat.customProgramCacheKey = () => "baked";
+    mat.customProgramCacheKey = () => (mat.userData.sway ? "baked-cloth" : "baked");
   }
   // A material used in the room and on the desk needs a copy for each lightmap.
   const lmOwner = new Map<THREE.Material, number>();
@@ -2284,7 +2402,7 @@ export async function initRack(
   moveLights(0);
   // How bright each source is at full, and its colour.
   const GAIN = [5.4, 520, 7, 13];
-  const TINT = [new THREE.Color(1, 0.7, 0.34), new THREE.Color(1, 0.71, 0.35), new THREE.Color(0.62, 0.8, 0.86), new THREE.Color(0.72, 0.8, 1)];
+  const TINT = [new THREE.Color(1, 0.7, 0.34), new THREE.Color(1, 0.71, 0.35), new THREE.Color(0.62, 0.8, 0.86), new THREE.Color(0.84, 0.89, 1)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
   // A filament coming up or dying away is orange before it is yellow.
   const EMBER = new THREE.Color(1, 0.4, 0.09);
@@ -2454,7 +2572,7 @@ export async function initRack(
   // focus front to back, like the photographs); a little bloom lets the
   // lamps and the screen glow; a last pass darkens the corners slightly.
   const fine = !small;
-  const target = track(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 0 : 4 }));
+  const target = track(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 0 : (window.devicePixelRatio || 1) >= 1.5 ? 2 : 4 }));
   if (fine) target.depthTexture = new THREE.DepthTexture(4, 4);
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
@@ -2490,9 +2608,9 @@ export async function initRack(
         float c0 = coc(dist(vUv));
         vec3 sum = texture2D(tDiffuse, vUv).rgb;
         float n = 1.0;
-        for (int i = 1; i <= 32; i++){
+        for (int i = 1; i <= 22; i++){
           float f = float(i);
-          float r = sqrt(f / 32.0) * c0;
+          float r = sqrt(f / 22.0) * c0;
           vec2 uv = vUv + vec2(cos(f * 2.39996), sin(f * 2.39996)) * r * uPx;
           float w = clamp(coc(dist(uv)) - r + 1.0, 0.0, 1.0);
           sum += texture2D(tDiffuse, uv).rgb * w;
@@ -2507,13 +2625,16 @@ export async function initRack(
   // Only the bulbs are brighter than white, so only they glow.
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1);
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
   const lens = new ShaderPass({
     uniforms: { tDiffuse: { value: null } },
     vertexShader: VERT,
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
       void main(){
-        vec4 c = texture2D(tDiffuse, vUv);
+        // To the screen's colours first, then the finishing, all in one pass.
+        gl_FragColor = texture2D(tDiffuse, vUv);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        vec4 c = gl_FragColor;
         vec2 d = vUv - 0.5;
         c.rgb *= mix(1.0, 0.7, smoothstep(0.2, 0.95, dot(d, d) * 2.2));
         // A print's curve: deeper shadows, cool in the dark and warm in the light.
@@ -2530,11 +2651,15 @@ export async function initRack(
   composer.addPass(lens);
 
   // Lowered, a step at a time, if the device cannot keep up.
+  // What it settled on is remembered, so the next visit starts there.
   let quality = 1;
+  try {
+    quality = Math.min(1, Math.max(0.5, Number(localStorage.getItem("rack-quality")) || 1));
+  } catch {
+    /* storage blocked */
+  }
   let stillSig = "";
   let stillAt = 0;
-  let slow = 0;
-  let timed = 0;
   function resize() {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
@@ -2543,15 +2668,17 @@ export async function initRack(
     stageH = h;
     aspect = w / h;
     // A big, dense screen (4K at 2x) would mean eight million pixels a frame.
-    // Past about three and a half million the extra is not visible in a scene
+    // Past about three million the extra is not visible in a scene
     // this soft, so the pixel ratio comes down to fit, and further if frames
     // are slow (see `quality`).
-    const budget = Math.sqrt(3.5e6 / (w * h));
+    const budget = Math.sqrt(2.8e6 / (w * h));
     renderer.setPixelRatio(Math.max(0.75, Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, budget) * quality));
     renderer.setSize(w, h, false);
     const pr = renderer.getPixelRatio();
     composer.setPixelRatio(pr);
     composer.setSize(w, h);
+    // The glow round the bulbs is soft: a quarter of the pixels do.
+    bloom.setSize(Math.round((w * pr) / 2), Math.round((h * pr) / 2));
     // Blur is set in pixels of a 900px-tall frame, so it looks the same at any size.
     const ph = h * renderer.getPixelRatio();
     dof.uniforms.uPx.value.set(ph / 900 / (w * renderer.getPixelRatio()), 1 / 900);
@@ -3030,16 +3157,8 @@ export async function initRack(
 
     // The curtain moves a little in the draught.
     sway += dt * (1 + gust * 0.8);
-    if (!reduced && curtain && !osOn) {
-      const cp = curtain.attributes.position;
-      for (let i = 0; i < cp.count; i++) {
-        const x = cp.getX(i);
-        const free = 1 - 0.75 * (cp.getY(i) / CURTAIN_H); // the hem moves more than the top
-        // However hard it blows, the cloth stays this side of the wall.
-        cp.setZ(i, Math.max(-0.053, fold(x) + (Math.sin(sway * 0.7 + x * 3.2) * 0.008 + Math.sin(sway * 1.9 - x * 6) * 0.006 * gust) * (1 + gust * 0.6) * free));
-      }
-      cp.needsUpdate = true;
-    }
+    air.uSway.value = reduced ? 0 : sway;
+    air.uGust.value = reduced ? 0 : gust;
 
     drawScreen();
     drawPhone();
@@ -3063,20 +3182,61 @@ export async function initRack(
       dof.uniforms.uAperture.value = aperture;
     }
     composer.render();
-    // If frames are slow once things have settled, give up some sharpness.
-    if (!reduced && time > 4 && quality > 0.55) {
-      slow += dt;
-      if (++timed === 45) {
-        if (slow / timed > 1 / 40) {
-          quality *= 0.8;
-          resize();
-        }
-        slow = timed = 0;
+    pace();
+  }
+
+  // ── pace ───────────────────────────────────────────────────────────────
+  // Watches how long frames really take, and gives up sharpness, a step at a
+  // time, whenever they fall behind a smooth 55 a second. It looks at the
+  // middle frame of each group, so one hiccup does not count.
+  const spans: number[] = [];
+  let lastFrame = 0;
+  let skipFrames = 20; // the first frames compile shaders
+  const meter = new URLSearchParams(location.search).has("fps") ? document.createElement("div") : null;
+  if (meter) {
+    // ?fps on the address shows the numbers, for checking a real machine.
+    meter.style.cssText = "position:absolute;left:12px;bottom:12px;z-index:9;font:12px/1.5 monospace;color:#9dffc4;background:rgba(0,0,0,.72);padding:8px 10px;border-radius:6px;white-space:pre;pointer-events:none";
+    stage.append(meter);
+    track({ dispose: () => meter.remove() });
+  }
+  const gpu = () => {
+    const gl = renderer.getContext();
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60);
+  };
+  function pace() {
+    const now = performance.now();
+    const span = now - lastFrame;
+    lastFrame = now;
+    if (reduced || span > 400 || skipFrames-- > 0) return;
+    spans.push(span);
+    if (spans.length < 40) return;
+    const sorted = spans.splice(0).sort((a, b) => a - b);
+    const middle = sorted[20];
+    if (meter) {
+      const px = renderer.getDrawingBufferSize(new THREE.Vector2());
+      meter.textContent = `${(1000 / middle).toFixed(0)} fps   slowest 5%: ${sorted[38].toFixed(0)} ms\n${px.x} x ${px.y}   sharpness ${Math.round(quality * 100)}%\n${gpu()}`;
+    }
+    if (middle > 18.2 && quality > 0.5) {
+      // Straight to about where it needs to be, then finer steps.
+      quality = Math.max(0.5, quality * Math.max(0.72, Math.min(0.92, Math.sqrt(16.4 / middle))));
+      try {
+        localStorage.setItem("rack-quality", quality.toFixed(2));
+      } catch {
+        /* storage blocked */
       }
+      resize();
+      skipFrames = 6;
     }
   }
   // Wait for the baked light and the photograph, but not for ever.
   await Promise.race([Promise.all([lightmapsIn, photoIn]), new Promise((done) => setTimeout(done, 6000))]);
+  // Nothing but the groups moves: no need to work out each part's place again
+  // every frame.
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.matrixAutoUpdate = false;
+  });
   // What metal and glass reflect all round: this very room, photographed once
   // from the middle of the desk with the lamps on. The lamps' and the
   // monitor's own reflections are done per pixel (above), so they are hidden.
