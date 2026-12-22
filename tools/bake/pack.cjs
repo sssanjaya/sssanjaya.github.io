@@ -98,6 +98,8 @@ const sharp = require(path.join(root, "node_modules/sharp"));
 // Where each lit mesh's charts sit in the two lightmaps, how bright "1.0" is
 // for each light, and the light reaching each keycap and leaf.
 export const LM = {
+  /** Changes with every bake: browsers must not pair old images with a new layout. */
+  v: "${require("crypto").createHash("sha1").update(Buffer.concat(ATLAS.flatMap((n) => SRC.map((c) => fs.readFileSync(path.join(root, `public/lightmap/${n}-${c}.webp`)))))).digest("hex").slice(0, 8)}",
   size: ${size},
   /** Light per unit of stored value, for the table lamp, desk lamp, monitor and window. */
   k: ${JSON.stringify(k)},

@@ -11,6 +11,16 @@ oidn.CommitDevice(dev)
 for f in sorted(glob.glob(sys.argv[1] + "/*-?.f32")):
     a = np.fromfile(f, "<f4")
     n = int(round(a.size**0.5))
+    # Single texels far brighter than all around them ("fireflies") would be
+    # smeared into smudges, so they go first: twice, each time down to the
+    # median of the 5 x 5 around them.
+    img = a.reshape(n, n)
+    for _ in range(2):
+        near = np.stack([np.roll(img, (dy, dx), (0, 1)) for dy in range(-2, 3) for dx in range(-2, 3)])
+        mid = np.partition(near, 12, axis=0)[12]
+        del near
+        img = np.where(img > mid * 1.5 + 1e-7, mid, img)
+    a = img.ravel()
     # Scaled so typical light is around 1, where the filter works best.
     lit = a[a > 0]
     k = float(np.percentile(lit, 90)) if lit.size else 1.0

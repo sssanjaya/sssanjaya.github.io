@@ -1890,7 +1890,7 @@ export async function initRack(
               done();
             };
             img.onerror = () => done();
-            img.src = `/lightmap/${name}-${src}.webp`;
+            img.src = `/lightmap/${name}-${src}.webp?v=${LM.v}`;
           }),
       ),
     ),
@@ -1946,6 +1946,9 @@ export async function initRack(
           instTint.g += c.g * amt;
           instTint.b += c.b * amt;
         }
+        // Bright light is eased off, or the lettering on pale keys washes out.
+        const ease = 1.08 / (1 + 0.42 * Math.max(instTint.r, instTint.g, instTint.b));
+        instTint.multiplyScalar(ease);
         out[3 * n] = e.base[3 * n] * instTint.r;
         out[3 * n + 1] = e.base[3 * n + 1] * instTint.g;
         out[3 * n + 2] = e.base[3 * n + 2] * instTint.b;
