@@ -2546,7 +2546,7 @@ export async function initRack(
       cam.x -= Math.sin(e * Math.PI) * 0.1;
       cam.y += Math.sin(e * Math.PI) * 0.05;
       look.lerpVectors(peak.look, home.look, smooth(Math.min(1, t * 1.1)));
-      if (t > 0.34 && stage.dataset.act === "peak") stage.dataset.act = "desk";
+      if (t > 0.2 && stage.dataset.act === "peak") stage.dataset.act = "desk";
       if (t > 0.34) room += dt * introRate;
       if (t >= 1) introOn = false;
     } else {
