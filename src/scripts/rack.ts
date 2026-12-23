@@ -2597,6 +2597,12 @@ export async function initRack(
   let stageW = 1;
   let stageH = 1;
   const consoleHot = hots.find((h) => h.id === "console")!;
+  // Where the name and job title end, with some air round them (see `resize`).
+  const nameBox = { right: 0, bottom: 0 };
+  const ahead = new THREE.Vector3();
+  const across = new THREE.Vector3();
+  const upward = new THREE.Vector3();
+  const panel = new THREE.Vector3(); // the monitor's top left corner, from the camera
 
   function place() {
     const portrait = aspect < 0.9;
@@ -2611,6 +2617,18 @@ export async function initRack(
     // photographed: from lower down everything on it is squashed flat.
     home.look.set(0, TOP + (portrait ? 0.06 : 0.165) + lift, -0.03);
     home.pos.set(-0.03, TOP + (portrait ? 0.95 : 0.74) + lift, dist);
+    // The name sits on the wall, clear of the monitor. In a window where the
+    // two would meet, look a little higher, which moves the desk down.
+    for (let n = 0; n < 4; n++) {
+      ahead.subVectors(home.look, home.pos).normalize();
+      across.crossVectors(ahead, camera.up).normalize();
+      panel.copy(consoleHot.pos).add(upward.set(-PW / 2, SH / 2 + BEZEL + rigY, 0)).sub(home.pos);
+      const deep = panel.dot(ahead) * tanV * 2;
+      const x = (0.5 + panel.dot(across) / (deep * aspect)) * stageW;
+      const y = (0.5 - panel.dot(upward.crossVectors(across, ahead)) / deep) * stageH;
+      if (x > nameBox.right || y > nameBox.bottom) break;
+      home.look.y += ((nameBox.bottom - y + 1) / stageH) * deep;
+    }
     if (!selected) {
       want.pos.copy(home.pos);
       want.look.copy(home.look);
@@ -2806,6 +2824,9 @@ export async function initRack(
     dof.uniforms.uPx.value.set(ph / 900 / (w * renderer.getPixelRatio()), 1 / 900);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    const name = stage.querySelector(".ident")?.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    if (name) Object.assign(nameBox, { right: name.right - box.left + 22, bottom: name.bottom - box.top + 14 });
     place();
     dirty = true;
     stillSig = "";
