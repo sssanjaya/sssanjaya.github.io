@@ -54,11 +54,13 @@ const sharp = require(path.join(root, "node_modules/sharp"));
   // The room's light is broad and soft, so it can take a second pass of blur.
   const maps = clean ? raw : raw.map((set, a) => set.map((m) => (a ? soften(despeckle(despeckle(m))) : soften(soften(soften(despeckle(despeckle(m))))))));
   // "1.0" in a stored lightmap: nearly the brightest texel of that map. Each
-  // of the eight has its own, so a dim one still uses the whole range.
-  const k = maps.map((set) =>
+  // of the eight has its own, so a dim one still uses the whole range. On the
+  // desk the very top is stray sparks; in the room it is the glow on the wall
+  // behind the lamp, which must not be cut flat.
+  const k = maps.map((set, a) =>
     set.map((m) => {
       const lit = m.filter((v) => v > 0).sort();
-      return +(lit[Math.floor(lit.length * 0.9992)] || 1).toPrecision(4);
+      return +(lit[Math.floor(lit.length * (a ? 0.9992 : 0.99999))] || 1).toPrecision(4);
     }),
   );
   fs.mkdirSync(path.join(root, "public/lightmap"), { recursive: true });

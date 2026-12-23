@@ -639,7 +639,10 @@ const hots = [
     color: var(--fg-2);
     text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
   }
+  /* On its own line: beside the title it would run into the monitor. */
   .rl span {
+    display: block;
+    margin-top: 3px;
     color: var(--ok);
   }
   /* Every object can be clicked in the scene itself, so the row of unit
@@ -894,13 +897,6 @@ const hots = [
     color: var(--fg);
   }
 
-  /* Where the monitor comes close to the name, the employer goes on its own line. */
-  @media (max-width: 1180px) {
-    .rl span {
-      display: block;
-      margin-top: 3px;
-    }
-  }
   @media (max-width: 760px) {
     .rack {
       min-height: 536px;

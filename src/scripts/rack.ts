@@ -2420,6 +2420,9 @@ export async function initRack(
           new Promise<void>((done) => {
             const img = new Image();
             img.onload = () => {
+              // Drawing may have begun with the 1-pixel stand-in: drop that
+              // copy, or the graphics card keeps its size and shows nothing.
+              lmTex[a][k].dispose();
               lmTex[a][k].image = img;
               lmTex[a][k].needsUpdate = true;
               done();
@@ -3091,7 +3094,10 @@ export async function initRack(
       // Drawing back starts slowly, so the frame of the monitor slides in as
       // a surprise; it swings a little to the left on the way.
       cam.lerpVectors(peak.pos, home.pos, e);
-      cam.z = peak.pos.z * Math.pow(home.pos.z / peak.pos.z, e);
+      // Even speed to the eye: the distance to the screen grows by ratio. (Not
+      // z itself, which is behind zero on a very wide window.)
+      const near = peak.pos.z - peak.look.z;
+      cam.z = peak.look.z + near * Math.pow((home.pos.z - peak.look.z) / near, e);
       cam.x -= Math.sin(e * Math.PI) * 0.1;
       cam.y += Math.sin(e * Math.PI) * 0.05;
       look.lerpVectors(peak.look, home.look, smooth(Math.min(1, t * 1.1)));
@@ -3225,7 +3231,8 @@ export async function initRack(
       // Pull focus to whatever the camera is looking at. The lens is only
       // opened for close-ups; the wide view stays sharp throughout.
       const kf = reduced ? 1 : 1 - Math.exp(-dt * 5);
-      focus += (camera.position.distanceTo(look) - focus) * kf;
+      // (The phone is picked up, a little nearer than where it lay.)
+      focus += (camera.position.distanceTo(look) - Math.max(0, pick) * 0.043 - focus) * kf;
       aperture += ((selected && !using ? 11 : 0) - aperture) * kf;
       dof.enabled = aperture > 0.4;
       dof.uniforms.uFocus.value = focus;
