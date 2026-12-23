@@ -1038,6 +1038,8 @@ export async function initRack(
     const wood = track(
       new THREE.MeshStandardMaterial({
         userData: { bake: "#c9a878" },
+        // It stands right under the bulb: any paler and the grain burns out.
+        color: "#a8937c",
         roughness: 0.62,
         map: tex(256, 256, (g, w, h) => {
           g.fillStyle = "#d6b382";
@@ -1921,7 +1923,8 @@ export async function initRack(
   {
     // Black acetate glasses, folded, lying back on their arms with the
     // lenses turned up toward the chair.
-    const frame = std("#0d0e10", 0.3);
+    // Polished: a tight highlight, so the rest of it stays black.
+    const frame = std("#08090a", 0.13);
     const LENS = { w: 0.026, h: 0.0205, x: 0.0325 };
     const gl = new THREE.Group();
     gl.position.set(-0.052, LAP_T + 0.0162, 0.068);
@@ -2443,7 +2446,7 @@ export async function initRack(
   }
   moveLights(0);
   // How bright each source is at full, and its colour.
-  const GAIN = [6.6, 700, 2.6, 7.5];
+  const GAIN = [5.4, 680, 2.6, 7.5];
   const TINT = [new THREE.Color(1, 0.615, 0.33), new THREE.Color(1, 0.61, 0.32), new THREE.Color(0.7, 0.8, 0.95), new THREE.Color(1, 0.89, 0.87)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
   // A filament coming up or dying away is orange before it is yellow.
