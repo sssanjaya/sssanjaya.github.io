@@ -30,6 +30,7 @@ import { PAD, chartsOf, chartSpans, pack, placeCharts, type Chart, type Rect } f
 
 const OK = "#39e58c";
 const DISPLAY = '"Space Grotesk", system-ui, sans-serif';
+const TEXT = '"IBM Plex Sans", system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 type Hot = {
@@ -69,6 +70,7 @@ export async function initRack(
       Promise.all([
         document.fonts.load(`700 40px ${DISPLAY}`),
         document.fonts.load(`500 40px ${DISPLAY}`),
+        document.fonts.load(`600 13px ${TEXT}`),
         document.fonts.load(`500 24px ${MONO}`),
         document.fonts.load(`700 24px ${MONO}`),
       ]),
@@ -78,7 +80,14 @@ export async function initRack(
     /* fall back to system fonts */
   }
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    // The scene is drawn, and its edges smoothed, in a buffer of its own (see
+    // "lens"); the canvas only receives the finished picture.
+    antialias: false,
+    depth: false,
+    powerPreference: "high-performance",
+  });
   // Phones get a lighter pipeline: lower pixel ratio, smaller shadow maps,
   // no ambient occlusion or depth of field.
   const small = matchMedia("(max-width: 760px)").matches;
@@ -824,6 +833,21 @@ export async function initRack(
       g.moveTo(21, 33);
       g.lineTo(32, 33);
       g.stroke();
+    } else if (kind === "link") {
+      g.fillStyle = "#f4f4f1";
+      g.beginPath();
+      g.arc(22, 26, 18, 0, Math.PI * 2);
+      g.fill();
+      g.shadowColor = "transparent";
+      g.strokeStyle = "#3f6fd0";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(22, 26, 17, 0, Math.PI * 2);
+      g.moveTo(5, 26);
+      g.lineTo(39, 26);
+      g.moveTo(29, 26);
+      g.ellipse(22, 26, 7, 17, 0, 0, Math.PI * 2);
+      g.stroke();
     } else if (kind === "card") {
       g.fillStyle = "#f4f4f1";
       g.beginPath();
@@ -886,16 +910,19 @@ export async function initRack(
     sg.fillText(fmtBar.format(now).replace(/,/g, ""), W - 14, 14);
     // files: a column down the right edge, wrapping leftward (as in DeskOS)
     sg.textAlign = "center";
-    sg.font = `500 11.5px ${DISPLAY}`;
+    sg.font = `600 13px ${TEXT}`;
     const perColumn = Math.max(1, Math.floor((H - 38 - 70 + 6) / 82));
-    [...deskFiles.map((f) => ({ name: f.name as string, kind: f.kind as string })), { name: "blog ↗", kind: "txt" }].forEach((f, i) => {
+    [...deskFiles.map((f) => ({ name: f.name as string, kind: f.kind as string })), { name: "blog ↗", kind: "link" }].forEach((f, i) => {
       const cx = W - 58 - Math.floor(i / perColumn) * 96;
       const y = 44 + (i % perColumn) * 82;
       glyph(f.kind, cx - 19, y, 38, 45);
-      sg.fillStyle = "rgba(0,0,0,0.55)";
-      sg.fillText(f.name, cx + 0.5, y + 57.5);
+      // White on a pale sky needs a dark edge all the way round.
+      sg.save();
+      sg.shadowColor = "rgba(0,12,24,0.85)";
+      sg.shadowBlur = 7;
       sg.fillStyle = "#fff";
-      sg.fillText(f.name, cx, y + 56.5);
+      for (let k = 0; k < 3; k++) sg.fillText(f.name, cx, y + 57);
+      sg.restore();
     });
     // dock
     const dw = dockFiles.length * 42 + 14;
@@ -2624,9 +2651,19 @@ export async function initRack(
   // focus front to back, like the photographs); a little bloom lets the
   // lamps and the screen glow; a last pass darkens the corners slightly.
   const fine = !small;
-  const target = track(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 0 : (window.devicePixelRatio || 1) >= 1.5 ? 2 : 4 }));
+  const target = track(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 }));
   if (fine) target.depthTexture = new THREE.DepthTexture(4, 4);
   const composer = new EffectComposer(renderer, target);
+  // Of the composer's two buffers the scene is always drawn in the second
+  // (see `draw`). The first only takes the blurred copy: no edges to smooth.
+  composer.renderTarget1.samples = 0;
+  composer.renderTarget1.depthBuffer = false;
+  composer.renderTarget1.depthTexture = null;
+  function draw() {
+    composer.readBuffer = composer.renderTarget2;
+    composer.writeBuffer = composer.renderTarget1;
+    composer.render();
+  }
   composer.addPass(new RenderPass(scene, camera));
   // The blur needs the depth of the frame it is blurring: that is in whichever
   // buffer the composer hands the pass to read.
@@ -2659,6 +2696,8 @@ export async function initRack(
       void main(){
         float c0 = coc(dist(vUv));
         vec3 sum = texture2D(tDiffuse, vUv).rgb;
+        // What is in focus is left exactly as it was drawn.
+        if (c0 < 0.2) { gl_FragColor = vec4(sum, 1.0); return; }
         float n = 1.0;
         for (int i = 1; i <= 22; i++){
           float f = float(i);
@@ -2677,13 +2716,23 @@ export async function initRack(
   // Only the bulbs are brighter than white, so only they glow.
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.5, 1);
   composer.addPass(bloom);
+  // The glow is added in the last pass, rather than by painting it over the
+  // whole frame first, which would cost as much as drawing the frame again.
+  {
+    const quad = bloom.fsQuad;
+    const paint = quad.render.bind(quad);
+    quad.render = (r) => {
+      if (quad.material !== bloom.blendMaterial) paint(r);
+    };
+  }
   const lens = new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
+    uniforms: { tDiffuse: { value: null }, tGlow: { value: null } },
     vertexShader: VERT,
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tGlow; varying vec2 vUv;
       void main(){
         // To the screen's colours first, then the finishing, all in one pass.
-        gl_FragColor = texture2D(tDiffuse, vUv);
+        vec4 glow = texture2D(tGlow, vUv);
+        gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb + glow.rgb * glow.a, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         vec4 c = gl_FragColor;
@@ -2700,17 +2749,25 @@ export async function initRack(
         gl_FragColor = c;
       }`,
   });
+  lens.uniforms.tGlow.value = bloom.renderTargetsHorizontal[0].texture;
   composer.addPass(lens);
 
-  // Lowered, a step at a time, if the device cannot keep up.
-  // What it settled on is remembered; the next visit starts a step above,
-  // so one bad day does not leave it soft for good.
+  // How many pixels to draw. 1 is about 2.8 million a frame, which most
+  // computers manage; `pace` raises it while frames keep coming on time, up to
+  // every pixel the screen has, and lowers it when they do not. What it
+  // settles on is where the next visit starts.
+  const QMAX = 1.6;
   let quality = 1;
+  /** Nothing left to gain: the screen has no more pixels, or this is plenty. */
+  let atFull = false;
   try {
-    quality = Math.min(1, Math.max(0.5, (Number(localStorage.getItem("rack-quality")) || 1) + 0.12));
+    quality = Math.min(QMAX, Math.max(0.5, Number(localStorage.getItem("rack-quality")) || 1));
   } catch {
     /* storage blocked */
   }
+  // With reduced motion a frame is drawn only when something changes, so it
+  // can take its time.
+  if (reduced) quality = QMAX;
   let stillSig = "";
   let stillAt = 0;
   function resize() {
@@ -2720,12 +2777,14 @@ export async function initRack(
     stageW = w;
     stageH = h;
     aspect = w / h;
-    // A big, dense screen (4K at 2x) would mean eight million pixels a frame.
-    // Past about three million the extra is not visible in a scene
-    // this soft, so the pixel ratio comes down to fit, and further if frames
-    // are slow (see `quality`).
-    const budget = Math.sqrt(2.8e6 / (w * h));
-    renderer.setPixelRatio(Math.max(0.75, Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2, budget) * quality));
+    // A big, dense screen (4K at 2x) would mean eight million pixels a frame,
+    // so there is a ceiling. An ordinary screen may be drawn finer than it is:
+    // shrunk to fit, thin lines and small type come out cleaner.
+    const dpr = window.devicePixelRatio || 1;
+    const start = Math.min(dpr, small ? 1.5 : 2, Math.sqrt(2.8e6 / (w * h)));
+    const most = Math.min(2, Math.max(dpr, small ? 1 : 1.5), Math.sqrt(6.5e6 / (w * h)));
+    atFull = start * quality >= most;
+    renderer.setPixelRatio(Math.max(0.75, Math.min(most, start * quality)));
     renderer.setSize(w, h, false);
     const pr = renderer.getPixelRatio();
     composer.setPixelRatio(pr);
@@ -3238,17 +3297,25 @@ export async function initRack(
       dof.uniforms.uFocus.value = focus;
       dof.uniforms.uAperture.value = aperture;
     }
-    composer.render();
+    draw();
     pace();
   }
 
   // ── pace ───────────────────────────────────────────────────────────────
-  // Watches how long frames really take, and gives up sharpness, a step at a
-  // time, whenever they fall behind a smooth 55 a second. It looks at the
-  // middle frame of each group, so one hiccup does not count.
+  // Watches how long frames really take, forty at a time, by the middle one,
+  // so one hiccup does not count. A browser never shows how much time was left
+  // over, so the only way to know if a device can do more is to try: while all
+  // is calm it draws finer for forty frames, and goes back if they came later
+  // than before. When frames fall behind a smooth 55 a second it gives up
+  // sharpness, a step at a time.
   const spans: number[] = [];
   let lastFrame = 0;
   let skipFrames = 20; // the first frames compile shaders
+  let best = Infinity; // the quickest pace seen: the screen's own, usually
+  let ceiling = QMAX; // what turned out to be too much, this visit
+  let triedFrom = 0; // while trying a finer frame: what to go back to
+  let calm = 0;
+  let kept = quality;
   const meter = new URLSearchParams(location.search).has("fps") ? document.createElement("div") : null;
   if (meter) {
     // ?fps on the address shows the numbers, for checking a real machine.
@@ -3272,18 +3339,38 @@ export async function initRack(
     const middle = sorted[20];
     if (meter) {
       const px = renderer.getDrawingBufferSize(new THREE.Vector2());
-      meter.textContent = `${(1000 / middle).toFixed(0)} fps   slowest 5%: ${sorted[38].toFixed(0)} ms\n${px.x} x ${px.y}   sharpness ${Math.round(quality * 100)}%\n${gpu()}`;
+      meter.textContent = `${(1000 / middle).toFixed(0)} fps   slowest 5%: ${sorted[38].toFixed(0)} ms\n${px.x} x ${px.y}   sharpness ${Math.round((100 * renderer.getPixelRatio()) / (window.devicePixelRatio || 1))}% of this screen${triedFrom ? ", trying" : ""}\n${gpu()}`;
     }
-    if (middle > 18.2 && quality > 0.5) {
+    best = Math.min(best, middle);
+    const late = middle > Math.min(18.2, best * 1.25) || sorted[36] > best * 1.7;
+    let next = quality;
+    if (triedFrom && late) {
+      next = ceiling = triedFrom;
+    } else if (middle > 18.2) {
       // Straight to about where it needs to be, then finer steps.
-      quality = Math.max(0.5, quality * Math.max(0.72, Math.min(0.92, Math.sqrt(16.4 / middle))));
-      try {
-        localStorage.setItem("rack-quality", quality.toFixed(2));
-      } catch {
-        /* storage blocked */
-      }
-      resize();
-      skipFrames = 6;
+      next = ceiling = Math.max(0.5, quality * Math.max(0.72, Math.min(0.92, Math.sqrt(16.4 / middle))));
+    } else if (late || introOn || selected || drag) {
+      calm = 0;
+    } else if (!atFull && quality < ceiling && ++calm > 1) {
+      next = Math.min(QMAX, ceiling, quality * 1.2);
+    }
+    const up = next > quality;
+    triedFrom = up ? quality : 0;
+    // A try is only remembered once it has held.
+    if (!up) remember(next);
+    if (next === quality) return;
+    quality = next;
+    calm = 0;
+    resize();
+    skipFrames = 6;
+  }
+  function remember(q: number) {
+    if (q === kept) return;
+    kept = q;
+    try {
+      localStorage.setItem("rack-quality", q.toFixed(2));
+    } catch {
+      /* storage blocked */
     }
   }
   // Wait for the baked light and the photograph, but not for ever.
