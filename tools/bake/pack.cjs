@@ -53,21 +53,25 @@ const sharp = require(path.join(root, "node_modules/sharp"));
   const raw = ATLAS.map((_, a) => SRC.map((s) => read(a, s)));
   // The room's light is broad and soft, so it can take a second pass of blur.
   const maps = clean ? raw : raw.map((set, a) => set.map((m) => (a ? soften(despeckle(despeckle(m))) : soften(soften(soften(despeckle(despeckle(m))))))));
-  // "1.0" in a stored lightmap: nearly the brightest texel of that source.
-  const k = SRC.map((_, s) => {
-    const lit = [...maps[0][s], ...maps[1][s]].filter((v) => v > 0).sort((p, q) => p - q);
-    return +(lit[Math.floor(lit.length * 0.9995)] || 1).toPrecision(4);
-  });
+  // "1.0" in a stored lightmap: nearly the brightest texel of that map. Each
+  // of the eight has its own, so a dim one still uses the whole range.
+  const k = maps.map((set) =>
+    set.map((m) => {
+      const lit = m.filter((v) => v > 0).sort();
+      return +(lit[Math.floor(lit.length * 0.9992)] || 1).toPrecision(4);
+    }),
+  );
   fs.mkdirSync(path.join(root, "public/lightmap"), { recursive: true });
   let bytes = 0;
   for (let a = 0; a < 2; a++)
     for (let s = 0; s < 4; s++) {
       const src = maps[a][s];
       const px = Buffer.alloc(size * size);
-      // Square root, so the dark end keeps its steps; a little noise hides the rest.
-      for (let i = 0; i < src.length; i++) px[i] = Math.max(0, Math.min(255, Math.sqrt(Math.min(src[i] / k[s], 1)) * 255 + ((i * 2654435761) % 1000) / 1000 - 0.5 + 0.5));
+      // Cube root, so the dark end, where light is softest, gets most of the
+      // 256 steps; in even steps a dim wall breaks up into patches.
+      for (let i = 0; i < src.length; i++) px[i] = Math.round(Math.cbrt(Math.min(Math.max(src[i], 0) / k[a][s], 1)) * 255);
       const file = path.join(root, `public/lightmap/${ATLAS[a]}-${SRC[s]}.webp`);
-      await sharp(px, { raw: { width: size, height: size, channels: 1 } }).webp({ quality: 95, effort: 6 }).toFile(file);
+      await sharp(px, { raw: { width: size, height: size, channels: 1 } }).webp({ quality: 93, effort: 6 }).toFile(file);
       bytes += fs.statSync(file).size;
     }
   // Keycaps and leaves: the mean light on each instance's own little chart.
@@ -101,7 +105,7 @@ export const LM = {
   /** Changes with every bake: browsers must not pair old images with a new layout. */
   v: "${require("crypto").createHash("sha1").update(Buffer.concat(ATLAS.flatMap((n) => SRC.map((c) => fs.readFileSync(path.join(root, `public/lightmap/${n}-${c}.webp`)))))).digest("hex").slice(0, 8)}",
   size: ${size},
-  /** Light per unit of stored value, for the table lamp, desk lamp, monitor and window. */
+  /** Light per unit of stored value: room then desk; table lamp, desk lamp, monitor, window. */
   k: ${JSON.stringify(k)},
   /** x, y, w, h for every chart of every lit mesh, in scene order. */
   rects: ${JSON.stringify(scene.rects)} as number[][],

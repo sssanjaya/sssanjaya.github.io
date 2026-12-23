@@ -894,6 +894,13 @@ const hots = [
     color: var(--fg);
   }
 
+  /* Where the monitor comes close to the name, the employer goes on its own line. */
+  @media (max-width: 1180px) {
+    .rl span {
+      display: block;
+      margin-top: 3px;
+    }
+  }
   @media (max-width: 760px) {
     .rack {
       min-height: 536px;

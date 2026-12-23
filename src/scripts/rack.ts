@@ -101,7 +101,7 @@ export async function initRack(
   scene.add(rig);
   let root: THREE.Object3D = scene;
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 40);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.04, 40);
 
   // Metres. The desk is 120 × 80 cm; x runs along it, +z is toward the chair.
   const WALL_Z = -0.46;
@@ -431,7 +431,7 @@ export async function initRack(
       }
     });
     weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-    const cloth = track(new THREE.MeshStandardMaterial({ color: "#eef2fa", map: weave, roughness: 0.93, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.1 }));
+    const cloth = track(new THREE.MeshStandardMaterial({ color: "#dfe2e8", map: weave, roughness: 0.93, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.1 }));
     cloth.userData.bake = "#5f6672";
     cloth.userData.sway = air;
     const m = new THREE.Mesh(geo, cloth);
@@ -467,10 +467,16 @@ export async function initRack(
     cyl(0.031, 0.031, 0.56, white, sx * LEG_X, 0.424, 0, legMid).userData.lmFrom = probe;
   }
   root = rig;
+  // Under the desktop, where no view reaches. They are there for the light to
+  // bounce off when it is baked, but not drawn: a sliver of one could show
+  // through as a hairline.
+  const unseen: THREE.Mesh[] = [];
   slab(DW, DD, TOP_T, 0.06, white, 0, TOP - TOP_T / 2, 0, rig, 0.004).userData.lmDensity = 1000;
   for (const sx of [-1, 1]) {
     cyl(0.035, 0.035, 0.56, white, sx * LEG_X, TOP - TOP_T - 0.28, 0).userData.lmDensity = 420;
-    rbox(0.1, 0.028, 0.6, 0.008, white, sx * LEG_X, TOP - TOP_T - 0.014, 0).userData.lmDensity = 300;
+    const bracket = rbox(0.1, 0.028, 0.6, 0.008, white, sx * LEG_X, TOP - TOP_T - 0.014, 0);
+    bracket.userData.lmDensity = 300;
+    unseen.push(bracket);
   }
   rbox(2 * LEG_X, 0.028, 0.06, 0.008, white, 0, TOP - TOP_T - 0.014, -0.03).userData.lmDensity = 300;
   // A black lead looped under the top.
@@ -509,8 +515,42 @@ export async function initRack(
   const MAT_T = 0.003;
   const MAT_Z = 0.158;
   {
-    const grain = relief(9, [14, 14], 2);
-    slab(0.8, 0.4, MAT_T, 0.025, track(new THREE.MeshStandardMaterial({ color: "#19221e", roughness: 0.52, bumpMap: grain, bumpScale: 0.9 })), 0, TOP + MAT_T / 2, MAT_Z, rig, 0.0008).userData.lmDensity = 1000;
+    const grain = relief(6, [40, 40], 2);
+    // Dyed leather, a little uneven, with a line of stitches round the edge.
+    const hide = tex(2048, 1024, (g, w, h) => {
+      g.fillStyle = "#1a211d";
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 260; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const r = 40 + Math.random() * 190;
+        const blot = g.createRadialGradient(x, y, 0, x, y, r);
+        const c = Math.random() < 0.5 ? "0,0,0" : "120,130,120";
+        blot.addColorStop(0, `rgba(${c},${Math.random() * 0.05})`);
+        blot.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = blot;
+        g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      }
+      const px = w / 0.8;
+      g.lineCap = "round";
+      g.strokeStyle = "rgba(0,0,0,0.5)";
+      g.lineWidth = 0.0013 * px;
+      const line = () => {
+        g.beginPath();
+        g.roundRect(0.0048 * px, 0.0048 * px, w - 0.0096 * px, h - 0.0096 * px, 0.021 * px);
+        g.stroke();
+      };
+      line();
+      g.strokeStyle = "#5d6a5f";
+      g.lineWidth = 0.0007 * px;
+      g.setLineDash([0.0024 * px, 0.0019 * px]);
+      line();
+    });
+    hide.repeat.set(1 / 0.8, 1 / 0.4);
+    hide.offset.set(0.5, 0.5);
+    const leather = track(new THREE.MeshStandardMaterial({ map: hide, roughness: 0.56, bumpMap: grain, bumpScale: 0.42 }));
+    leather.userData.bake = "#1a211d";
+    slab(0.8, 0.4, MAT_T, 0.025, leather, 0, TOP + MAT_T / 2, MAT_Z, rig, 0.0008).userData.lmDensity = 1000;
   }
   const ON_MAT = TOP + MAT_T;
 
@@ -1060,9 +1100,9 @@ export async function initRack(
           float hot = exp(-pow((vP.y + 0.004) / 0.034, 2.0)) * pow(facing, 2.5);
           float layers = mix(0.7, 1.0, smoothstep(0.05, 0.7, vPleat));
           float hem = smoothstep(0.0655, 0.0635, abs(vP.y));
-          float t = (0.62 + 0.42 * glow + 0.6 * hot) * layers * weave * mix(0.42, 1.0, hem);
+          float t = (0.4 + 0.42 * glow + 0.78 * hot) * layers * weave * mix(0.42, 1.0, hem);
           if (!gl_FrontFacing) t = t * 0.7 + 0.45;
-          vec3 warm = mix(vec3(0.95, 0.5, 0.13), vec3(1.0, 0.8, 0.44), clamp(t * 0.95, 0.0, 1.0));
+          vec3 warm = mix(vec3(0.86, 0.42, 0.16), vec3(1.0, 0.76, 0.46), clamp(t * 0.9, 0.0, 1.0));
           vec3 cloth = vec3(0.78, 0.72, 0.62) * uRoom * (0.55 + 0.45 * facing) * layers * weave;
           gl_FragColor = vec4(cloth + warm * t * uL * mix(vec3(1.0, 0.55, 0.3), vec3(1.0), uL), 1.0);
         }`,
@@ -1070,7 +1110,7 @@ export async function initRack(
   );
   const shadeGeo = track(new THREE.CylinderGeometry(0.048, 0.077, 0.135, 432, 10, true));
   {
-    const PLEATS = 36;
+    const PLEATS = 27;
     const p = shadeGeo.attributes.position;
     const pleat = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
@@ -1096,7 +1136,7 @@ export async function initRack(
   lampL.add(shade);
   // The wire hoops it is sewn to.
   for (const [r, y] of [[0.0497, 0.0668], [0.0794, -0.0668]]) {
-    const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.0011, 8, 72)), std("#6b5a42", 0.6));
+    const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.0007, 8, 72)), std("#8d8372", 0.6));
     hoop.rotation.x = Math.PI / 2;
     hoop.position.y = 0.2045 + y;
     lampL.add(hoop);
@@ -1347,8 +1387,8 @@ export async function initRack(
   const U = 0.01905;
   const CAP_H = 0.0102;
   const CAP_Y = 0.0187;
-  const lightKey = "#f0efea";
-  const modKey = "#8f9693";
+  const lightKey = "#e6e1d8";
+  const modKey = "#8a8a86";
   const key = (u: number, c: string, t: string, code: string) => ({ u, c, t, code });
   /** Empty space in a row. */
   const gap = (u: number) => key(u, "", "", "");
@@ -1389,7 +1429,7 @@ export async function initRack(
   });
   // The case, 333 × 143 mm: a grey tray below, and on it a frame of frosted
   // polycarbonate, screwed down, with the keys sunk in the middle of it.
-  const frosted = std("#e3e9e7", 0.3);
+  const frosted = std("#b7bdbb", 0.26);
   frosted.userData.frost = 1;
   const kbBody = slab(0.3318, 0.1421, 0.0088, 0.0174, std("#c3c8c6", 0.5), 0, 0.0044, 0, kbTilt, 0.0022);
   {
@@ -1399,9 +1439,9 @@ export async function initRack(
     frame.holes.push(roundRect(new THREE.Path(), hw + 0.0014, hd + 0.0014, 0.0042));
     markHot(plate(frame, 0.0088, 0.0014, frosted, 0, 0.0132, 0, kbTilt), "stack");
     // The plate the switches stand on.
-    box(2 * hw + 0.001, 0.0006, 2 * hd + 0.001, std("#aeb5b2", 0.55), 0, 0.0101, 0, kbTilt);
+    box(2 * hw + 0.001, 0.0006, 2 * hd + 0.001, std("#8f9593", 0.55), 0, 0.0101, 0, kbTilt);
     // Long shallow grooves in the rails, and the screws between them.
-    const groove = std("#bcc4c1", 0.4);
+    const groove = std("#9ba19f", 0.4);
     for (const sz of [-1, 1]) for (const gx of [-0.106, 0.0, 0.106]) rbox(0.082, 0.0008, 0.0026, 0.0004, groove, gx, 0.0174, sz * 0.0652, kbTilt);
     const steel = std("#b9bcc0", 0.28, 0.9);
     const socket = std("#26282a", 0.6);
@@ -1686,7 +1726,7 @@ export async function initRack(
   // The wrist rest: a soft grey cushion on a thin tray, with its yellow pull
   // tab. 355 × 84 × 19 mm.
   const REST_Z = 0.1185;
-  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 300, 84), std("#8b9097", 0.92));
+  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 300, 84), std("#a09c98", 0.94));
   {
     track(rest.geometry);
     const W = 0.351;
@@ -2063,8 +2103,8 @@ export async function initRack(
   ];
   {
     const R = 0.07;
-    const dx = -0.35;
-    const dz = 0.937;
+    const dx = -0.46;
+    const dz = 0.888;
     for (const deg of [30, 60, 90, 120, 150]) {
       const t = THREE.MathUtils.degToRad(deg);
       const out = R * (1 - Math.cos(t));
@@ -2105,7 +2145,7 @@ export async function initRack(
     // The LED sits behind a lens, a little way inside the mouth.
     const bulb = new THREE.Mesh(track(new THREE.CircleGeometry(0.0235, 32)), bulbRMat);
     bulb.rotation.x = -Math.PI / 2;
-    bulb.position.y = HEAD - 0.01;
+    bulb.position.y = HEAD - 0.003;
     bulb.userData.emit = "R";
     bulb.name = "bulb";
     head.add(bulb);
@@ -2126,7 +2166,7 @@ export async function initRack(
     );
     rbox(0.07, 0.018, 0.025, 0.006, lampWhite, 0.24, TOP + 0.009, -0.37);
   }
-  switchBox(0.16, 0.44, 0.24, -0.02, 0.22, 0.07, "lampR", lampR);
+  switchBox(0.2, 0.44, 0.24, -0.04, 0.22, 0.06, "lampR", lampR);
 
   scene.updateMatrixWorld(true);
   const up = (y: number, z: number) => new THREE.Vector3(0, y, z).normalize();
@@ -2173,13 +2213,13 @@ export async function initRack(
     vec3 wN = inverseTransformDirection( normal, viewMatrix );
     vec3 wG = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
     vec3 wV = normalize( cameraPosition - wPos );
-    // Stored as a square root, so the dark end keeps its detail.
+    // Stored as a cube root, so the dark end keeps its detail.
     vec4 lm = vec4( texture2D( tLmL, vLightMapUv ).r, texture2D( tLmR, vLightMapUv ).r, texture2D( tLmM, vLightMapUv ).r, texture2D( lightMap, vLightMapUv ).r );
-    lm *= lm;
+    lm = lm * lm * lm * uLmK;
     vec3 eL = lm.x * uLmL; vec3 eR = lm.y * uLmR; vec3 eM = lm.z * uLmM; vec3 eA = lm.w * uLmA;
     vec3 dL = normalize( uAtL - wPos ); vec3 dR = normalize( uAtR - wPos ); vec3 dM = normalize( uAtM - wPos );
     // Light that only grazes a surface must not flare on it.
-    #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 3.0 ) ) * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
+    #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 0.22 ) + m.specularColor * 2.2 ) * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
     #define GRAIN(d) clamp( ( 0.35 + max( dot( wN, d ), 0.0 ) ) / ( 0.35 + max( dot( wG, d ), 0.0 ) ), 0.35, 1.8 )
     eL *= GRAIN( dL ); eR *= GRAIN( dR ); eM *= GRAIN( dM );
     // Frosted plastic: light goes in and comes out again round the edges.
@@ -2188,7 +2228,7 @@ export async function initRack(
       // The curtain hangs beside the open room, whose dusk comes in from the
       // left: it lights one flank of every fold and leaves the other in shade.
       float flank = max( 0.0, dot( wG, normalize( vec3( -0.78, 0.12, 0.62 ) ) ) );
-      irradiance += ( uLmA * 0.62 + uLmL * 0.05 + uLmR * 0.0011 ) * 0.17 * ( 0.12 + flank * flank * 0.95 ) * smoothstep( 3.4, 0.4, wPos.y );
+      irradiance += ( uLmA * 0.55 + uLmL * 0.05 + uLmR * 0.0011 ) * 0.13 * ( 0.12 + flank * flank * 0.95 ) * smoothstep( 3.4, 0.4, wPos.y );
     #endif
     {
       // Lamps: a bulb has size, so its highlight is never tighter than it is.
@@ -2210,7 +2250,7 @@ export async function initRack(
       radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * smoothstep( 0.0, 0.06, lm.w + lm.x * 0.5 + lm.z * 0.5 + 0.02 );
     }`;
   const LM_HEAD =
-    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; uniform float uFrost; varying vec3 vWPos;\n";
+    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; uniform vec4 uLmK; uniform float uFrost; varying vec3 vWPos;\n";
   const scrLevel = { value: 1 };
   function bakedLight(mat: THREE.MeshStandardMaterial, atlas: number) {
     mat.lightMap = lmTex[atlas][3];
@@ -2227,6 +2267,7 @@ export async function initRack(
       shader.uniforms.uAtM = monAt;
       shader.uniforms.uScr = { value: new THREE.Vector2(SW, SH) };
       shader.uniforms.tScr = { value: paperTex };
+      shader.uniforms.uLmK = { value: new THREE.Vector4(...LM.k[atlas]) };
       shader.uniforms.uScrLevel = scrLevel;
       shader.uniforms.uFrost = { value: (mat.userData.frost as number | undefined) ?? 0 };
       shader.vertexShader = "varying vec3 vWPos;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -2298,6 +2339,7 @@ export async function initRack(
     });
   }
   const baking = import.meta.env.DEV && new URLSearchParams(location.search).has("bake");
+  if (!baking) unseen.forEach((m) => (m.visible = false));
   let layout = LM.rects;
   if (baking) {
     // Bake time: size each chart from the surface it covers and pack them.
@@ -2401,8 +2443,8 @@ export async function initRack(
   }
   moveLights(0);
   // How bright each source is at full, and its colour.
-  const GAIN = [5.4, 520, 7, 13];
-  const TINT = [new THREE.Color(1, 0.7, 0.34), new THREE.Color(1, 0.71, 0.35), new THREE.Color(0.62, 0.8, 0.86), new THREE.Color(0.84, 0.89, 1)];
+  const GAIN = [6.6, 700, 2.6, 7.5];
+  const TINT = [new THREE.Color(1, 0.615, 0.33), new THREE.Color(1, 0.61, 0.32), new THREE.Color(0.7, 0.8, 0.95), new THREE.Color(1, 0.89, 0.87)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
   // A filament coming up or dying away is orange before it is yellow.
   const EMBER = new THREE.Color(1, 0.4, 0.09);
@@ -2417,7 +2459,7 @@ export async function initRack(
     if (key === lightSig) return;
     lightSig = key;
     amount.forEach((a, k) => {
-      lightNow[k] = a * GAIN[k] * LM.k[k];
+      lightNow[k] = a * GAIN[k];
       lmLevel[k].value.copy(k === 3 ? instTint.copy(TINT[3]).lerp(DAYLIGHT, day) : k === 2 ? TINT[2] : instTint.copy(EMBER).lerp(TINT[k], Math.min(1, a))).multiplyScalar(lightNow[k] * Math.PI);
     });
     // The instanced meshes: each instance's own colour times its light.
@@ -2430,7 +2472,7 @@ export async function initRack(
         instTint.setRGB(0, 0, 0);
         for (let k = 0; k < 4; k++) {
           const c = lmLevel[k].value;
-          const amt = (got ? got[4 * n + k] : 0.1) / (LM.k[k] * Math.PI);
+          const amt = (got ? got[4 * n + k] : 0.1) / Math.PI;
           instTint.r += c.r * amt;
           instTint.g += c.g * amt;
           instTint.b += c.b * amt;
@@ -2513,6 +2555,8 @@ export async function initRack(
   let aspect = 1;
   let selected: Hot | null = null;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // The close-ups' distances were set for a 30 degree lens.
+  const CLOSE = Math.tan(THREE.MathUtils.degToRad(15)) / tanV;
 
   // How far the desk has risen above sitting height.
   let rigY = 0;
@@ -2528,10 +2572,12 @@ export async function initRack(
     // The desk fills the frame, with a little room either side, seen from
     // about where the photographs were taken. The view follows the desk most
     // of the way up when it is raised.
-    const dist = Math.max(1.3, portrait ? 0.62 / (tanV * aspect) : DD / 2 + 0.66 / (tanV * aspect));
+    const dist = Math.max(1.3, portrait ? 0.62 / (tanV * aspect) : DD / 2 + 0.605 / (tanV * aspect));
     const lift = rigY * 0.8;
-    home.look.set(0, TOP + (portrait ? 0.08 : 0.2) + lift, -0.05);
-    home.pos.set(-0.03, TOP + (portrait ? 0.3 : 0.42) + lift, dist);
+    // From standing height, looking down over the desk, the way it was
+    // photographed: from lower down everything on it is squashed flat.
+    home.look.set(0, TOP + (portrait ? 0.06 : 0.165) + lift, -0.03);
+    home.pos.set(-0.03, TOP + (portrait ? 0.95 : 0.74) + lift, dist);
     if (!selected) {
       want.pos.copy(home.pos);
       want.look.copy(home.look);
@@ -2556,7 +2602,7 @@ export async function initRack(
     // panel leaves free (all of the width above a bottom sheet, about half
     // of it beside a side panel).
     const free = sheetBottom ? 0.9 : 0.52;
-    const d = Math.max(h.dist * (sheetBottom ? 1.3 : 1), (h.w ?? 0.2) / (2 * tanV * aspect * free));
+    const d = Math.max(h.dist * CLOSE * (sheetBottom ? 1.3 : 1), (h.w ?? 0.2) / (2 * tanV * aspect * free));
     const right = new THREE.Vector3(h.normal.z, 0, -h.normal.x).normalize();
     const shift = new THREE.Vector3();
     if (sheetBottom) shift.y = -0.22 * 2 * d * tanV; // sheet covers the bottom half
@@ -2636,10 +2682,10 @@ export async function initRack(
         #include <colorspace_fragment>
         vec4 c = gl_FragColor;
         vec2 d = vUv - 0.5;
-        c.rgb *= mix(1.0, 0.7, smoothstep(0.2, 0.95, dot(d, d) * 2.2));
+        c.rgb *= mix(1.0, 0.76, smoothstep(0.2, 0.95, dot(d, d) * 2.2));
         // A print's curve: deeper shadows, cool in the dark and warm in the light.
         float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-        c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.22);
+        c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.1);
         c.rgb += mix(vec3(-0.004, 0.0, 0.009), vec3(0.008, 0.002, -0.008), smoothstep(0.05, 0.7, l));
         // Dither, finer than the eye can see: without it, soft light on a wall falls into bands.
         vec2 q = gl_FragCoord.xy;
@@ -2776,7 +2822,7 @@ export async function initRack(
       }
       if (drag.moved) {
         orbit.yaw = THREE.MathUtils.clamp(orbit.yaw - dx * 0.0045, -0.7, 0.7);
-        orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + dy * 0.003, -0.1, 0.38);
+        orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + dy * 0.003, -0.3, 0.38);
         drag.x = e.clientX;
         drag.y = e.clientY;
         canvas.style.cursor = "grabbing";
@@ -3245,7 +3291,7 @@ export async function initRack(
     const hide = [screen, bulbL, lampR.getObjectByName("bulb")!];
     hide.forEach((o) => (o.visible = false));
     const bg = scene.background;
-    scene.background = new THREE.Color("#4a423a"); // the unlit half of the room
+    scene.background = new THREE.Color("#3d332b"); // the unlit half of the room
     setLight(1, 1, 1, 0);
     scrLevel.value = 0;
     shadeMat.uniforms.uL.value = 1;
