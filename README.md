@@ -6,7 +6,7 @@ The home page is my desk. On a device that can run it, you get the desk in 3D in
 
 **Live:** https://sanjayhona.com.np
 
-![The desk on the home page](public/og-desk-5.jpg)
+![The desk on the home page](public/og-desk-6.jpg)
 
 ## What's on the computer
 
@@ -45,7 +45,7 @@ Press `/` or `⌘K` (`Ctrl K` on Windows/Linux) anywhere to open the command pal
 - Self-hosted fonts via [Fontsource](https://fontsource.org): Space Grotesk, IBM Plex Sans, JetBrains Mono
 - About 9 KB of client JavaScript: theme toggle, local clock, command palette, the desktop and its terminal, the 3D loader
 - The desk is a [three.js](https://threejs.org) scene (about 160 KB gzipped), loaded lazily and only on devices that can run it. Every object is built in code; there are no model files to download
-- Its light is not computed in the browser. It is path-traced offline with [Blender](https://www.blender.org) and stored as eight greyscale lightmaps, one per light source, which the page adds up so the lamps still switch. On top of that the page works out what a lightmap cannot hold: highlights from each lamp, the monitor's picture mirrored in whatever is in front of it, and how the grain of cloth, leather and paint catches the light. Re-bake after changing the scene's geometry: [`tools/bake/README.md`](tools/bake/README.md)
+- Its light is not computed in the browser. It is path-traced offline with [Blender](https://www.blender.org) and stored as eight greyscale lightmaps, one per light source, which the page adds up so the lamps still switch. On top of that the page works out what a lightmap cannot hold: highlights from each lamp, the monitor's picture mirrored in whatever is in front of it, and how the grain of cloth, leather and paint catches the light. The colour of each lamp and of the dusk in the room is set by measuring photographs of the real desk; it can be changed (`GAIN` and `TINT` in `rack.ts`) without a new bake. Re-bake after changing the scene's geometry: [`tools/bake/README.md`](tools/bake/README.md)
 - To keep frames cheap: no live lights or shadow maps, and the picture starts at about 2.8 million pixels a frame, climbs towards the screen's full sharpness (6.5 million at most) while frames stay on time, and steps down when they fall behind 55 a second. The scene stops redrawing while the computer is in use. Add `?fps` to the address to see the frame rate, resolution and graphics card
 - The photos are self-hosted WebP copies in [`public/photos/`](public/photos/) (1280 px, plus thumbnails), listed in [`src/data/photos.ts`](src/data/photos.ts). Nothing is fetched until the folder is opened, and nothing comes from Unsplash's servers, so the CSP stays `'self'`-only
 - Hosted on GitHub Pages behind Cloudflare, deployed by GitHub Actions
@@ -63,7 +63,7 @@ All copy and data live in two files. Components read from them, so most edits ne
 
 The bio prose and the windows live in [`src/components/DeskOS.astro`](src/components/DeskOS.astro); the list of files is [`src/data/desktop.ts`](src/data/desktop.ts). The 3D scene is [`src/scripts/rack.ts`](src/scripts/rack.ts).
 
-**Share image and icons.** [`public/og-desk-5.jpg`](public/og-desk-5.jpg) (1200×630, set as `ogImage` in `site.ts`) is a screenshot of the desk; [`public/favicon.svg`](public/favicon.svg) is drawn by hand and `apple-touch-icon.png` is rendered from it. X, LinkedIn, Slack and browsers cache these by URL for days. When one changes, give it a new address: a new filename for the share image, or bump the `?v=` on the icon links in [`Base.astro`](src/layouts/Base.astro) and [`site.webmanifest`](public/site.webmanifest).
+**Share image and icons.** [`public/og-desk-6.jpg`](public/og-desk-6.jpg) (1200×630, set as `ogImage` in `site.ts`) is a screenshot of the desk; [`public/favicon.svg`](public/favicon.svg) is drawn by hand and `apple-touch-icon.png` is rendered from it. X, LinkedIn, Slack and browsers cache these by URL for days. When one changes, give it a new address: a new filename for the share image, or bump the `?v=` on the icon links in [`Base.astro`](src/layouts/Base.astro) and [`site.webmanifest`](public/site.webmanifest).
 
 ## Run it locally
 
@@ -90,7 +90,7 @@ src/
                 wallpaper.ts: the monitor's wallpaper
                 living.ts: the shader that makes the wallpaper move
   styles/       global.css: design tokens and shared primitives
-public/         favicon, share image (og-desk-5.jpg), wallpaper, lightmap/, photos/, CNAME, robots.txt, web manifest
+public/         favicon, share image (og-desk-6.jpg), wallpaper, lightmap/, photos/, CNAME, robots.txt, web manifest
 tools/bake/     the Blender lighting bake
 tools/wallpaper/ draws the wallpaper's depth map
 ```
