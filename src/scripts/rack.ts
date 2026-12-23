@@ -2754,20 +2754,30 @@ export async function initRack(
 
   // How many pixels to draw. 1 is about 2.8 million a frame, which most
   // computers manage; `pace` raises it while frames keep coming on time, up to
-  // every pixel the screen has, and lowers it when they do not. What it
-  // settles on is where the next visit starts.
+  // every pixel the screen has, and lowers it when they do not. Close-ups are
+  // blurred behind, which costs more, so they have a level of their own, never
+  // finer than the wide view's. What it settles on is where the next visit
+  // starts, and what proved too much is not tried again for three days.
   const QMAX = 1.6;
-  let quality = 1;
+  const WIDE = 0;
+  const CLOSE_UP = 1;
+  const level = [reduced ? QMAX : 1, QMAX];
+  const ceiling = [QMAX, QMAX];
+  let mode = WIDE;
+  const quality = () => (mode === WIDE ? level[WIDE] : Math.min(level[WIDE], level[CLOSE_UP]));
   /** Nothing left to gain: the screen has no more pixels, or this is plenty. */
   let atFull = false;
+  const today = Math.floor(Date.now() / 864e5);
+  let failedOn = 0;
   try {
-    quality = Math.min(QMAX, Math.max(0.5, Number(localStorage.getItem("rack-quality")) || 1));
+    const [wide, close, day] = (localStorage.getItem("rack-quality") ?? "").split(",").map(Number);
+    if (wide) level[WIDE] = Math.min(QMAX, Math.max(0.5, wide));
+    if (close) level[CLOSE_UP] = Math.min(QMAX, Math.max(0.5, close));
+    failedOn = day || 0;
+    if (today - failedOn < 3) level.forEach((q, i) => (ceiling[i] = q));
   } catch {
     /* storage blocked */
   }
-  // With reduced motion a frame is drawn only when something changes, so it
-  // can take its time.
-  if (reduced) quality = QMAX;
   let stillSig = "";
   let stillAt = 0;
   function resize() {
@@ -2783,8 +2793,8 @@ export async function initRack(
     const dpr = window.devicePixelRatio || 1;
     const start = Math.min(dpr, small ? 1.5 : 2, Math.sqrt(2.8e6 / (w * h)));
     const most = Math.min(2, Math.max(dpr, small ? 1 : 1.5), Math.sqrt(6.5e6 / (w * h)));
-    atFull = start * quality >= most;
-    renderer.setPixelRatio(Math.max(0.75, Math.min(most, start * quality)));
+    atFull = start * quality() >= most;
+    renderer.setPixelRatio(Math.max(0.75, Math.min(most, start * quality())));
     renderer.setSize(w, h, false);
     const pr = renderer.getPixelRatio();
     composer.setPixelRatio(pr);
@@ -3297,8 +3307,10 @@ export async function initRack(
       dof.uniforms.uFocus.value = focus;
       dof.uniforms.uAperture.value = aperture;
     }
-    draw();
+    // Before drawing: a change of size wipes the canvas, and must be drawn over
+    // before the browser shows it.
     pace();
+    draw();
   }
 
   // ── pace ───────────────────────────────────────────────────────────────
@@ -3312,10 +3324,9 @@ export async function initRack(
   let lastFrame = 0;
   let skipFrames = 20; // the first frames compile shaders
   let best = Infinity; // the quickest pace seen: the screen's own, usually
-  let ceiling = QMAX; // what turned out to be too much, this visit
   let triedFrom = 0; // while trying a finer frame: what to go back to
-  let calm = 0;
-  let kept = quality;
+  let calm = 0; // groups in a row that were on time
+  let rough = 0; // and that were not quite
   const meter = new URLSearchParams(location.search).has("fps") ? document.createElement("div") : null;
   if (meter) {
     // ?fps on the address shows the numbers, for checking a real machine.
@@ -3328,11 +3339,48 @@ export async function initRack(
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60);
   };
+  function remember() {
+    try {
+      localStorage.setItem("rack-quality", `${level[WIDE].toFixed(2)},${level[CLOSE_UP].toFixed(2)},${failedOn}`);
+    } catch {
+      /* storage blocked */
+    }
+  }
+  /** Start counting afresh: what came before was drawn differently. */
+  function recount(skip: number) {
+    spans.length = 0;
+    calm = rough = 0;
+    skipFrames = skip;
+  }
+  function tooMuch(q: number) {
+    level[mode] = ceiling[mode] = q;
+    triedFrom = 0;
+    failedOn = today;
+    remember();
+  }
   function pace() {
     const now = performance.now();
     const span = now - lastFrame;
     lastFrame = now;
-    if (reduced || span > 400 || skipFrames-- > 0) return;
+    const was = quality();
+    if (renderer.getContext().isContextLost()) {
+      // Nothing is being drawn, so nothing is late. If it was lost to a try, the try failed.
+      if (triedFrom) {
+        tooMuch(triedFrom);
+        resize();
+      }
+      return recount(20);
+    }
+    const m = fine && selected && selected !== consoleHot ? CLOSE_UP : WIDE;
+    if (m !== mode) {
+      // A try that was cut short proved nothing.
+      if (triedFrom) level[mode] = triedFrom;
+      triedFrom = 0;
+      mode = m;
+      if (quality() !== was) resize();
+      return recount(6);
+    }
+    if (span > 400 || skipFrames-- > 0) return;
     spans.push(span);
     if (spans.length < 40) return;
     const sorted = spans.splice(0).sort((a, b) => a - b);
@@ -3341,37 +3389,33 @@ export async function initRack(
       const px = renderer.getDrawingBufferSize(new THREE.Vector2());
       meter.textContent = `${(1000 / middle).toFixed(0)} fps   slowest 5%: ${sorted[38].toFixed(0)} ms\n${px.x} x ${px.y}   sharpness ${Math.round((100 * renderer.getPixelRatio()) / (window.devicePixelRatio || 1))}% of this screen${triedFrom ? ", trying" : ""}\n${gpu()}`;
     }
-    best = Math.min(best, middle);
-    const late = middle > Math.min(18.2, best * 1.25) || sorted[36] > best * 1.7;
-    let next = quality;
-    if (triedFrom && late) {
-      next = ceiling = triedFrom;
-    } else if (middle > 18.2) {
-      // Straight to about where it needs to be, then finer steps.
-      next = ceiling = Math.max(0.5, quality * Math.max(0.72, Math.min(0.92, Math.sqrt(16.4 / middle))));
-    } else if (late || introOn || selected || drag) {
-      calm = 0;
-    } else if (!atFull && quality < ceiling && ++calm > 1) {
-      next = Math.min(QMAX, ceiling, quality * 1.2);
+    // (It drifts up a little each time, in case the window moved to a slower screen.)
+    best = Math.min(best * 1.02, middle);
+    const skips = sorted[36] > best * 1.7; // a tenth of the frames came a beat late
+    const late = skips || middle > Math.min(18.2, best * 1.25);
+    rough = skips ? rough + 1 : 0;
+    calm = late || introOn || drag || (selected && mode === WIDE) ? 0 : calm + 1;
+    if (triedFrom) {
+      if (late) tooMuch(triedFrom);
+      else {
+        // It held.
+        triedFrom = 0;
+        remember();
+      }
+    } else if (middle > 18.2 && was > 0.5) {
+      // Straight to about where it needs to be, then finer steps. Frames come
+      // on the screen's beat, so just missing it looks like twice the work:
+      // from above 1, never below 1 in one go.
+      tooMuch(Math.max(was > 1 ? 1 : 0.5, was * Math.max(0.72, Math.min(0.92, Math.sqrt(16.4 / middle)))));
+    } else if (rough > 2 && was > 1) {
+      tooMuch(Math.max(1, was / 1.2));
+    } else if (calm > 1 && !atFull && was < Math.min(ceiling[mode], mode === WIDE ? QMAX : level[WIDE])) {
+      triedFrom = was;
+      level[mode] = Math.min(ceiling[mode], was * 1.2);
     }
-    const up = next > quality;
-    triedFrom = up ? quality : 0;
-    // A try is only remembered once it has held.
-    if (!up) remember(next);
-    if (next === quality) return;
-    quality = next;
-    calm = 0;
+    if (quality() === was) return;
     resize();
-    skipFrames = 6;
-  }
-  function remember(q: number) {
-    if (q === kept) return;
-    kept = q;
-    try {
-      localStorage.setItem("rack-quality", q.toFixed(2));
-    } catch {
-      /* storage blocked */
-    }
+    recount(6);
   }
   // Wait for the baked light and the photograph, but not for ever.
   await Promise.race([Promise.all([lightmapsIn, photoIn]), new Promise((done) => setTimeout(done, 6000))]);
