@@ -65,7 +65,7 @@ export function livingPhoto(photo: THREE.Texture, depth: THREE.Texture, ui: THRE
         float t = uTime * 0.045;
         float a = fract(t); float b = fract(t + 0.5);
         vec2 wind = vec2(-0.034, 0.003) * m.b * uLife;
-        vec3 col = mix(texture2D(tPhoto, p - wind * (a - 0.5)).rgb, texture2D(tPhoto, p - wind * (b - 0.5)).rgb, abs(a * 2.0 - 1.0));
+        vec3 col = mix(texture2D(tPhoto, p - wind * (a - 0.5), -0.5).rgb, texture2D(tPhoto, p - wind * (b - 0.5), -0.5).rgb, abs(a * 2.0 - 1.0));
         // Mist: slow banks through the valley, lit gold toward the sun, behind the pines.
         float valley = smoothstep(0.02, 0.2, p.y) * (1.0 - smoothstep(0.3, 0.5, p.y)) * (1.0 - m.b) * (1.0 - m.g);
         float mist = fbm(vec2(p.x * 3.2 - uTime * 0.035, p.y * 7.0 + uTime * 0.012) + fbm(p * 4.0 + uTime * 0.02));
@@ -77,7 +77,8 @@ export function livingPhoto(photo: THREE.Texture, depth: THREE.Texture, ui: THRE
         float rays = noise(vec2(ang * 5.0 + uTime * 0.04, uTime * 0.05)) * 0.7 + noise(vec2(ang * 11.0 - uTime * 0.05, 3.0)) * 0.3;
         col += vec3(1.0, 0.8, 0.46) * smoothstep(0.4, 0.95, rays) * exp(-length(s) * 1.3) * (1.0 - m.b) * (0.25 + 0.75 * (1.0 - m.g)) * 0.42 * uLife;
         col += vec3(1.0, 0.86, 0.6) * exp(-dot(s, s) * 26.0) * (0.12 + 0.08 * sin(uTime * 0.5)) * uLife;
-        vec4 u = texture2D(tUi, vUv);
+        // (The -0.x here and above picks a sharper copy than usual: small type stays readable.)
+        vec4 u = texture2D(tUi, vUv, -0.8);
         col = mix(col, u.rgb, u.a * uUi);
         gl_FragColor = vec4(col * uLevel, 1.0);
       }`,
