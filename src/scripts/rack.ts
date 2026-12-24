@@ -361,6 +361,7 @@ export async function initRack(
   wall.position.set(0, 0, WALL_Z);
   wall.userData.lmSize = [1560, 1250];
   wall.userData.lmRise = WALL_H;
+  wall.userData.lmSkirt = 0.112; // just above the skirting board, behind which no light falls
   scene.add(wall);
   rbox(14, 0.1, 0.016, 0.004, std("#eeece7", 0.6), 0, 0.05, WALL_Z + 0.008).userData.lmDensity = 60;
 
@@ -1098,7 +1099,7 @@ export async function initRack(
     const wood = track(
       new THREE.MeshStandardMaterial({
         userData: { bake: "#d9b884" },
-        color: "#fbf1de",
+        color: "#e8c998",
         roughness: 0.55,
         map: tex(512, 512, (g, w, h) => {
           const px = g.createImageData(w, h);
@@ -2543,7 +2544,7 @@ export async function initRack(
     return Array.from({ length: flat.length / 4 }, (_, k) => flat.slice(4 * k, 4 * k + 4) as Rect);
   };
   // Lightmap coordinates that slide as the desk rises (the wall, the curtain).
-  const sliding: { attr: THREE.BufferAttribute; base: Float32Array; perMetre: number; rows: THREE.BufferAttribute }[] = [];
+  const sliding: { attr: THREE.BufferAttribute; base: Float32Array; perMetre: number; rows: THREE.BufferAttribute; skirt: number }[] = [];
   if (!stale) {
     lit.forEach((e, i) => {
       if (e.each) return;
@@ -2564,13 +2565,17 @@ export async function initRack(
       geo.setAttribute("uv1", attr);
       e.mesh.userData.lmUv = attr;
       const rise = e.mesh.userData.lmRise as number | undefined;
-      if (rise) sliding.push({ attr, base: uv1.slice(), perMetre: (rectsOf(i)[0][3] - 2 * PAD) / LM.size / rise, rows: geo.attributes.position as THREE.BufferAttribute });
+      if (rise) sliding.push({ attr, base: uv1.slice(), perMetre: (rectsOf(i)[0][3] - 2 * PAD) / LM.size / rise, rows: geo.attributes.position as THREE.BufferAttribute, skirt: (e.mesh.userData.lmSkirt as number | undefined) ?? 0 });
     });
   }
   /** Move the wall's and curtain's light up with the desk. */
   function slideLight(y: number) {
     for (const s of sliding) {
-      for (let v = 0; v < s.attr.count; v++) if (s.rows.getY(v) > 0.01) s.attr.setY(v, s.base[2 * v + 1] + y * s.perMetre);
+      // The strip hidden by the skirting board is black. It must not be
+      // stretched out from behind it, so the foot of the wall starts higher.
+      const k = s.skirt / UNDER;
+      const foot = s.skirt ? Math.max(0, (s.skirt - k * (UNDER - y)) / (1 - k)) : 0;
+      for (let v = 0; v < s.attr.count; v++) s.attr.setY(v, s.base[2 * v + 1] + (s.rows.getY(v) > 0.01 ? y : -foot) * s.perMetre);
       s.attr.needsUpdate = true;
     }
   }
@@ -3419,7 +3424,7 @@ export async function initRack(
     scene.environmentIntensity = 0.1 + 0.3 * L + 0.25 * R + day * 0.25;
     shadeMat.uniforms.uL.value = L;
     lensOn.value = R;
-    bars.material.color.setScalar(1 - day);
+    bars.material.color.setScalar(2.4 * (1 - day));
     shadeMat.uniforms.uRoom.value = 0.05 + 0.1 * R + day * 0.45;
     bulbLMat.color.setRGB(0.16 + 1.7 * L, 0.14 + 1.2 * L * (0.5 + 0.5 * L), 0.1 + 0.5 * L * L);
     bulbRMat.color.setRGB(0.2 + 9.5 * R, 0.18 + 7.4 * R * (0.5 + 0.5 * R), 0.14 + 4.6 * R * R);
