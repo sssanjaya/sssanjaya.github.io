@@ -361,8 +361,39 @@ export async function initRack(
   wall.position.set(0, 0, WALL_Z);
   wall.userData.lmSize = [1560, 1250];
   wall.userData.lmRise = WALL_H;
+  wall.userData.lmSkirt = 0.112; // just above the skirting board, behind which no light falls
   scene.add(wall);
   rbox(14, 0.1, 0.016, 0.004, std("#eeece7", 0.6), 0, 0.05, WALL_Z + 0.008).userData.lmDensity = 60;
+
+  // Street light through the gap beside the curtain: two soft upright bars on
+  // the wall over the desk lamp, a narrow warm one and a broader cool one.
+  const bars = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(0.3, 1.5)),
+    track(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        map: tex(96, 128, (g, w, h) => {
+          const px = g.createImageData(w, h);
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) {
+              const u = (x / w) * 0.3;
+              const up = 1 - y / h;
+              const tall = THREE.MathUtils.smoothstep(up, 0.02, 0.32) * (1 - 0.55 * THREE.MathUtils.smoothstep(up, 0.5, 1));
+              const edge = Math.min(1, Math.min(x, w - 1 - x) / 8);
+              const warm = Math.exp(-(((u - 0.075) / 0.017) ** 2)) * tall * edge;
+              const cool = Math.exp(-(((u - 0.165) / 0.045) ** 2)) * tall * edge;
+              px.data.set([warm * 62 + cool * 58, warm * 40 + cool * 58, warm * 26 + cool * 66, 255], 4 * (y * w + x));
+            }
+          g.putImageData(px, 0, 0);
+        }),
+      }),
+    ),
+  );
+  bars.position.set(0.48, 1.86, WALL_Z + 0.002);
+  scene.add(bars);
 
   // Outlet under the desk, with the plug in it. The power lead hangs to it
   // and pays out as the desk rises.
@@ -440,7 +471,7 @@ export async function initRack(
       }
     });
     weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-    const cloth = track(new THREE.MeshStandardMaterial({ color: "#dfe2e8", map: weave, roughness: 0.93, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.1 }));
+    const cloth = track(new THREE.MeshStandardMaterial({ color: "#cdd2dc", map: weave, roughness: 0.93, side: THREE.DoubleSide, bumpMap: weave, bumpScale: 0.1 }));
     cloth.userData.bake = "#5f6672";
     cloth.userData.sway = air;
     const m = new THREE.Mesh(geo, cloth);
@@ -527,7 +558,7 @@ export async function initRack(
     const grain = relief(6, [40, 40], 2);
     // Dyed leather, a little uneven, with a line of stitches round the edge.
     const hide = tex(2048, 1024, (g, w, h) => {
-      g.fillStyle = "#1a211d";
+      g.fillStyle = "#1b1f1e";
       g.fillRect(0, 0, w, h);
       for (let i = 0; i < 260; i++) {
         const x = Math.random() * w;
@@ -1021,6 +1052,7 @@ export async function initRack(
     const m = std(color, rough, 0.78);
     m.bumpMap = blasted;
     m.bumpScale = 0.12;
+    m.userData.shine = [0.4, 1]; // or the lamp over it burns a white hole in the lid
     return m;
   };
   /**
@@ -1062,24 +1094,31 @@ export async function initRack(
   lampL.position.set(-0.455, TOP, -0.28);
   rig.add(lampL);
   {
+    // Pale ash: broad flames of grain down the middle of the board, straighter
+    // toward its sides, with fine dark lines where each year's growth ends.
     const wood = track(
       new THREE.MeshStandardMaterial({
-        userData: { bake: "#c9a878" },
-        // It stands right under the bulb: any paler and the grain burns out.
-        color: "#a8937c",
-        roughness: 0.62,
-        map: tex(256, 256, (g, w, h) => {
-          g.fillStyle = "#d6b382";
-          g.fillRect(0, 0, w, h);
-          for (let i = 0; i < 110; i++) {
-            const y = Math.random() * h;
-            g.strokeStyle = `rgba(${(105 + Math.random() * 45) | 0},${(66 + Math.random() * 30) | 0},28,${0.05 + Math.random() * 0.15})`;
-            g.lineWidth = 0.5 + Math.random() * 2;
-            g.beginPath();
-            g.moveTo(0, y);
-            g.bezierCurveTo(w * 0.3, y + (Math.random() - 0.5) * 16, w * 0.7, y + (Math.random() - 0.5) * 16, w, y + (Math.random() - 0.5) * 8);
-            g.stroke();
-          }
+        userData: { bake: "#d9b884" },
+        color: "#e8c998",
+        roughness: 0.55,
+        map: tex(512, 512, (g, w, h) => {
+          const px = g.createImageData(w, h);
+          const pale = [231, 198, 138];
+          const dark = [176, 122, 66];
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) {
+              const u = x / w;
+              const v = y / h;
+              const wave = 0.5 * Math.sin(u * 5 + 1.7 * Math.sin(v * 4.2)) + 0.22 * Math.sin(u * 13 + v * 9);
+              const flame = 2.6 * Math.exp(-(((v - 0.46 - 0.05 * Math.sin(u * 4)) / 0.2) ** 2)) * (u - 0.2);
+              const year = v * 15 + wave + flame * 2.4;
+              const late = (year - Math.floor(year)) ** 5;
+              const fibre = Math.sin(v * 900 + Math.sin(u * 7) * 3) * Math.sin(u * 23 + v * 61);
+              const k = Math.min(1, Math.max(0, 0.14 + late * 0.72 + 0.12 * Math.sin(v * 7 + u * 2) + 0.05 * fibre));
+              for (let c = 0; c < 3; c++) px.data[4 * (y * w + x) + c] = pale[c] + (dark[c] - pale[c]) * k;
+              px.data[4 * (y * w + x) + 3] = 255;
+            }
+          g.putImageData(px, 0, 0);
         }),
       }),
     );
@@ -1106,57 +1145,74 @@ export async function initRack(
     cyl(0.0085, 0.0095, 0.005, white, 0, 0.034, 0, lampL, 24);
     cyl(0.006, 0.006, 0.16, white, 0, 0.112, 0, lampL, 20);
   }
+  // Sheer ribbon wound over the frame in wide folds, no two the same width and
+  // none quite upright. Where one laps over the next there are two layers of
+  // cloth, and less light gets through.
+  const FOLDS = 26;
   const shadeMat = track(
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       toneMapped: false,
       uniforms: { uL: { value: 1 }, uRoom: { value: 0.2 } },
-      vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; attribute float pleat; varying float vPleat;
-        void main(){ vP = position; vPleat = pleat; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; gl_Position = projectionMatrix * m; }`,
-      // Cloth over a bulb. It is brightest where the bulb is nearest and seen
-      // most squarely; where a pleat folds back there are two layers, and
-      // less gets through. Against the light the weave shows.
-      fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vPleat; uniform float uL; uniform float uRoom;
+      vertexShader: `centroid varying vec3 vP; centroid varying vec3 vN; centroid varying vec3 vV;
+        void main(){ vP = position; vN = normalMatrix * normalize(vec3(position.x, 0.215 * length(position.xz), position.z)); vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; gl_Position = projectionMatrix * m; }`,
+      fragmentShader: `centroid varying vec3 vP; centroid varying vec3 vN; centroid varying vec3 vV; uniform float uL; uniform float uRoom;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        // Where fold i begins, at height t (0 at the hem, 1 at the top).
+        float edge(float i, float t){ float n = mod(i, ${FOLDS}.0); return i + 0.5 * h(vec2(n, 3.0)) + (h(vec2(n, 5.0)) - 0.5) * 0.9 * (t - 0.5); }
         void main(){
-          vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
-          float facing = abs(dot(n, normalize(vV)));
+          float toward = dot(normalize(vN), normalize(vV));
+          float facing = min(abs(toward), 1.0);
+          float inside = smoothstep(0.0, 0.2, -toward);
           float a = atan(vP.z, vP.x);
+          float up = vP.y / 0.135 + 0.5;
+          float u = (a / 6.2831853 + 1.0) * ${FOLDS}.0;
+          float px = length(fwidth(vP)) / (6.2831853 * length(vP.xz)) * ${FOLDS}.0 + 0.004;
+          float lap = 0.0;
+          float lip = 0.0;
+          float slope = 0.5;
+          for (float k = -2.0; k < 1.5; k += 1.0) {
+            float i = floor(u) + k;
+            float e = edge(i, up);
+            float wide = 0.24 + 0.3 * h(vec2(mod(i, ${FOLDS}.0), 9.0)) + 0.16 * (0.5 - up);
+            lap = max(lap, smoothstep(-px, px, u - e) * smoothstep(-px, px, e + wide - u));
+            float s = (u - e) / (0.03 + px);
+            lip = max(lip, exp(-s * s));
+            float along = (u - e) / (edge(i + 1.0, up) - e);
+            if (along >= 0.0 && along < 1.0) slope = along;
+          }
+          // The weave, where it is large enough to see.
           vec2 w = vec2(a * 420.0, vP.y * 5200.0);
-          float weave = 0.95 + 0.05 * sin(w.x) * sin(w.y) + 0.05 * (h(vec2(floor(a * 210.0), 1.0)) - 0.5) + 0.03 * (h(vec2(floor(vP.y * 2600.0), 2.0)) - 0.5);
-          float d = length(vP - vec3(0.0, -0.006, 0.0));
+          float weave = 1.0 + (0.045 * sin(w.x) * sin(w.y)) * smoothstep(0.05, 0.015, px) + 0.035 * (h(vec2(floor(a * 260.0), 1.0)) - 0.5);
+          // The bulb shows through, low in the shade, where it is seen most squarely.
+          float d = length(vP - vec3(0.0, -0.012, 0.0));
           float glow = 0.0030 / (d * d);
-          float hot = exp(-pow((vP.y + 0.004) / 0.034, 2.0)) * pow(facing, 2.5);
-          float layers = mix(0.7, 1.0, smoothstep(0.05, 0.7, vPleat));
-          float hem = smoothstep(0.0655, 0.0635, abs(vP.y));
-          float t = (0.4 + 0.42 * glow + 0.78 * hot) * layers * weave * mix(0.42, 1.0, hem);
-          if (!gl_FrontFacing) t = t * 0.7 + 0.45;
-          vec3 warm = mix(vec3(0.86, 0.42, 0.16), vec3(1.0, 0.76, 0.46), clamp(t * 0.9, 0.0, 1.0));
+          float low = (vP.y + 0.02) / 0.034;
+          float hot = exp(-low * low) * pow(facing, 5.0);
+          float layers = mix(1.0, 0.69, lap) * (1.0 - 0.16 * lip) * (0.93 + 0.12 * slope);
+          float hem = smoothstep(0.0668, 0.0655, abs(vP.y));
+          float t = (0.6 + 0.3 * glow + 0.72 * hot) * layers * weave * mix(0.5, 1.0, hem) * (0.86 + 0.14 * facing);
+          t = mix(t, t * 0.8 + 0.75, inside);
+          vec3 warm = mix(vec3(1.0, 0.47, 0.16), vec3(1.0, 0.76, 0.36), smoothstep(0.4, 1.35, t)) * 1.14;
           vec3 cloth = vec3(0.78, 0.72, 0.62) * uRoom * (0.55 + 0.45 * facing) * layers * weave;
           gl_FragColor = vec4(cloth + warm * t * uL * mix(vec3(1.0, 0.55, 0.3), vec3(1.0), uL), 1.0);
         }`,
     }),
   );
-  const shadeGeo = track(new THREE.CylinderGeometry(0.048, 0.077, 0.135, 432, 10, true));
+  const shadeGeo = track(new THREE.CylinderGeometry(0.048, 0.077, 0.135, 312, 10, true));
   {
-    const PLEATS = 27;
     const p = shadeGeo.attributes.position;
-    const pleat = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
       const y = p.getY(i);
       const z = p.getZ(i);
       const a = Math.atan2(z, x);
-      // Each fold leans over its neighbour, and none is quite regular.
-      const f = ((a / (Math.PI * 2) + 1) * PLEATS + 0.22 * Math.sin(a * 5 + y * 9) + y * 1.6) % 1;
-      const rise = f < 0.8 ? f / 0.8 : (1 - f) / 0.2;
-      pleat[i] = rise;
       const r = Math.hypot(x, z);
-      const k = (r + (rise - 0.5) * 0.0032 * (0.6 + r * 6) - Math.cos((y / 0.0675) * 1.5) * 0.0012) / r;
+      // The folds lie nearly flat; the cloth draws in a little between the hoops.
+      const k = (r + 0.0002 * Math.sin(a * FOLDS + 0.8 * Math.sin(a * 5)) - Math.cos((y / 0.0675) * 1.5) * 0.0012) / r;
       p.setX(i, x * k);
       p.setZ(i, z * k);
     }
-    shadeGeo.setAttribute("pleat", new THREE.BufferAttribute(pleat, 1));
     shadeGeo.computeVertexNormals();
   }
   const shade = new THREE.Mesh(shadeGeo, shadeMat);
@@ -1164,7 +1220,7 @@ export async function initRack(
   shade.userData.emit = "L";
   lampL.add(shade);
   // The wire hoops it is sewn to.
-  for (const [r, y] of [[0.0497, 0.0668], [0.0794, -0.0668]]) {
+  for (const [r, y] of [[0.0484, 0.0668], [0.0771, -0.0668]]) {
     const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(r, 0.0007, 8, 72)), std("#8d8372", 0.6));
     hoop.rotation.x = Math.PI / 2;
     hoop.position.y = 0.2045 + y;
@@ -1203,7 +1259,7 @@ export async function initRack(
   plant.position.set(-0.335, TOP, -0.285);
   rig.add(plant);
   {
-    const glaze = std("#9aa79f", 0.5);
+    const glaze = std("#82969b", 0.42);
     const POT = { r0: 0.0375, r1: 0.0425, h: 0.078, y: 0.0045 };
     lathe(
       [
@@ -1238,8 +1294,9 @@ export async function initRack(
     const pot = new THREE.Mesh(potGeo, glaze);
     pot.position.y = POT.y + POT.h / 2;
     pot.rotation.y = Math.PI;
+    pot.userData.lmDensity = 2600; // enough for every rib to have its own light and shade
     plant.add(pot);
-    cyl(POT.r1 - 0.004, POT.r0 - 0.004, POT.h - 0.004, track(new THREE.MeshStandardMaterial({ color: "#aab5b5", roughness: 0.5, side: THREE.BackSide })), 0, POT.y + POT.h / 2 + 0.002, 0, plant, 48, true);
+    cyl(POT.r1 - 0.004, POT.r0 - 0.004, POT.h - 0.004, track(new THREE.MeshStandardMaterial({ color: "#8fa2a7", roughness: 0.5, side: THREE.BackSide })), 0, POT.y + POT.h / 2 + 0.002, 0, plant, 48, true);
     const rim = new THREE.Mesh(track(new THREE.TorusGeometry(POT.r1 - 0.002, 0.0023, 10, 72)), glaze);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = POT.y + POT.h;
@@ -1324,7 +1381,7 @@ export async function initRack(
           const rim = THREE.MathUtils.smoothstep(side, 0.75, 1) * THREE.MathUtils.smoothstep(t, 0.35, 0.9);
           const tip = THREE.MathUtils.smoothstep(t, 0.86, 1);
           const pale = 1 - THREE.MathUtils.smoothstep(t, 0, 0.35);
-          const blush = Math.min(1, rim * 0.5 + tip * 0.9);
+          const blush = Math.min(1, rim * 0.12 + tip * 0.45);
           col.push(0.9 + pale * 0.35 + blush * 0.75, 1 + pale * 0.2 - blush * 0.28, 0.85 + pale * 0.35 - blush * 0.05);
           par.push(i / ROUND, t);
           if (j < LONG) {
@@ -1358,12 +1415,12 @@ export async function initRack(
       const a = old ? [-1.35, 0.5][i] : i * 2.39996 + 0.4;
       const out = old ? 0.003 : (1 - inward) * 0.0036;
       at.position.set(HEART.x + Math.sin(a) * out, HEART.y - (old ? 0.004 : (1 - inward) * 0.0035), HEART.z + Math.cos(a) * out);
-      at.rotation.set(old ? 1.9 : 1.22 - 1.08 * inward ** 0.9 - 0.12 * Math.cos(a - 0.6), a, 0);
+      at.rotation.set(old ? 1.9 : 1.06 - 0.94 * inward ** 0.9 - 0.12 * Math.cos(a - 0.6), a, 0);
       at.scale.setScalar(old ? 0.8 : 1.02 - 0.62 * inward ** 1.3);
       at.updateMatrix();
       leafRest.push({ p: at.position.clone(), rx: at.rotation.x, ry: a, s: at.scale.x, inward });
       leaves.setMatrixAt(i, at.matrix);
-      leaves.setColorAt(i, tint.setHSL(0.245 + inward * 0.02 + Math.random() * 0.012, 0.36 + Math.random() * 0.06, old ? 0.2 : 0.235 + inward * 0.07 + Math.random() * 0.02));
+      leaves.setColorAt(i, tint.setHSL(0.272 + inward * 0.015 + Math.random() * 0.012, 0.33 + Math.random() * 0.06, old ? 0.17 : 0.19 + inward * 0.09 + Math.random() * 0.02));
     }
     cyl(0.0021, 0.0026, 0.016, std("#5a4a35", 0.9), HEART.x, SOIL + 0.006, HEART.z, plant, 14);
     plant.add(track(leaves));
@@ -1458,7 +1515,7 @@ export async function initRack(
   });
   // The case, 333 × 143 mm: a grey tray below, and on it a frame of frosted
   // polycarbonate, screwed down, with the keys sunk in the middle of it.
-  const frosted = std("#b7bdbb", 0.26);
+  const frosted = std("#a9b0af", 0.24);
   frosted.userData.frost = 1;
   const kbBody = slab(0.3318, 0.1421, 0.0088, 0.0174, std("#c3c8c6", 0.5), 0, 0.0044, 0, kbTilt, 0.0022);
   {
@@ -1479,7 +1536,7 @@ export async function initRack(
       cyl(0.0009, 0.0009, 0.0009, socket, gx, 0.0178, sz * (Math.abs(gx) > 0.1 ? 0.0615 : 0.0652), kbTilt, 6);
     }
     // Slips of clear green where the two halves meet at the corners.
-    const green = std("#58c98a", 0.25);
+    const green = std("#8fbfa3", 0.25);
     green.userData.frost = 1;
     for (const [sx, sz, turn] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
       const slip = new THREE.Mesh(track(new THREE.TorusGeometry(0.0171, 0.0012, 8, 24, Math.PI / 2)), green);
@@ -1755,13 +1812,66 @@ export async function initRack(
   // The wrist rest: a soft grey cushion on a thin tray, with its yellow pull
   // tab. 355 × 84 × 19 mm.
   const REST_Z = 0.1185;
-  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 300, 84), std("#a09c98", 0.94));
+  const rest = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 330, 96), std("#9d999a", 0.94));
   {
     track(rest.geometry);
     const W = 0.351;
     const H = 0.0225;
     const D = 0.08;
     const p = rest.geometry.attributes.position;
+    // Its folds, traced from a photograph of it. Each is a line the cloth
+    // folds along: `deep` is how far it drops on the line's left and rises on
+    // its right (or the other way, if negative), `wide` how broad the fold is
+    // where it starts; it opens out and fades toward the other end.
+    const crease = (deep: number, wide: number, ...at: [number, number][]) => {
+      const line = new THREE.CatmullRomCurve3(at.map(([x, y]) => new THREE.Vector3((x / 1500 - 0.5) * W, 0, ((y - 345) / 230 - 0.5) * D))).getPoints(18);
+      const reach = wide * 5;
+      const box = new THREE.Box3().setFromPoints(line).expandByScalar(reach);
+      return (x: number, z: number) => {
+        if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z) return 0;
+        let near = Infinity;
+        let off = 0; // distance to the side of the line
+        let past = 0; // and beyond its ends
+        let way = 0;
+        for (let i = 0; i < line.length - 1; i++) {
+          const ax = line[i].x;
+          const az = line[i].z;
+          const bx = line[i + 1].x - ax;
+          const bz = line[i + 1].z - az;
+          const t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+          const dx = x - ax - bx * t;
+          const dz = z - az - bz * t;
+          const d = dx * dx + dz * dz;
+          if (d < near) {
+            near = d;
+            const long = Math.hypot(bx, bz);
+            off = (bx * dz - bz * dx) / long;
+            past = (bx * dx + bz * dz) / long;
+            way = (i + t) / (line.length - 1);
+          }
+        }
+        const w = wide * (1 + 1.3 * way);
+        const q = off / w;
+        const fade = Math.min(1, way * 9 + 0.25) * (1 - way) ** 0.8;
+        // Past the ends of the line it dies away.
+        return deep * fade * 2 * q * Math.exp(-q * q * 0.9 - (past / w) ** 2);
+      };
+    };
+    const creases = [
+      crease(0.0031, 0.0042, [490, 528], [480, 470], [455, 415], [410, 380], [330, 356]),
+      crease(-0.0023, 0.0036, [492, 526], [508, 470], [535, 420], [585, 385]),
+      crease(-0.0028, 0.0039, [455, 565], [452, 520], [425, 488], [365, 466], [280, 436]),
+      crease(0.002, 0.0044, [300, 420], [240, 445], [190, 490]),
+      crease(0.0015, 0.0052, [560, 350], [585, 372], [640, 384]),
+      crease(0.0033, 0.0045, [908, 524], [858, 480], [834, 430], [862, 385], [950, 358]),
+      crease(-0.0021, 0.0034, [912, 520], [905, 470], [930, 420], [985, 392]),
+      crease(-0.0035, 0.0044, [985, 565], [974, 520], [1012, 498], [1072, 470], [1088, 425], [1050, 385]),
+      crease(0.0021, 0.0044, [1080, 478], [1150, 428], [1260, 398], [1390, 384]),
+      crease(-0.0016, 0.0031, [1175, 566], [1205, 545], [1245, 530]),
+      crease(-0.0018, 0.0031, [1262, 568], [1300, 545], [1345, 526]),
+      crease(-0.0016, 0.0031, [1345, 566], [1385, 542], [1430, 520]),
+      crease(0.0015, 0.0034, [120, 560], [150, 520], [215, 500]),
+    ];
     // Close the rows up toward the edges, where it turns down.
     const spread = (t: number) => Math.sin((t * Math.PI) / 2) * 0.35 + t * 0.65;
     for (let i = 0; i < p.count; i++) {
@@ -1773,19 +1883,10 @@ export async function initRack(
       const Z = (-v * D * (0.62 + 0.38 * end)) / 2;
       const top = (Math.max(0, 1 - Math.abs(v) ** 3.4) * Math.max(0, 1 - Math.abs(u) ** 22)) ** 0.46;
       // The foam gives a little where two wrists rest, and the loose cover has
-      // gathered there: soft creases run out from four places, deep near them
-      // and fading into the cloth.
+      // gathered there.
       let fold = 0;
-      for (const [cx, w] of [[-0.052, 0.034], [0.056, 0.037]]) fold -= 0.0042 * Math.exp(-(((X - cx) / w) ** 2) - ((Z - 0.004) / 0.032) ** 2);
-      for (const [cx, cz, turn, size, wide] of [[-0.044, 0.024, 0.5, 1.15, 0.05], [0.05, 0.02, 2.4, 1.3, 0.056], [0.012, -0.022, 1.3, 0.6, 0.036], [-0.118, 0.004, 2.9, 0.7, 0.044], [0.132, 0.01, 0.9, 0.65, 0.04]]) {
-        const dx = X - cx;
-        const dz = (Z - cz) * 1.35;
-        const far = Math.hypot(dx, dz);
-        const a = Math.atan2(dz, dx) + turn;
-        const crease = 0.5 + 0.5 * Math.cos(a * 3 + 1.7 * Math.sin(far * 58 + a) + 0.9 * Math.sin(a * 2 + 1));
-        const near = Math.min(1, far / 0.017);
-        fold += (crease ** 1.7 - 0.4) * 0.0058 * size * Math.exp(-((far / wide) ** 2)) * near * near * (3 - 2 * near);
-      }
+      for (const [cx, cz, w, deep] of [[-0.062, 0.016, 0.02, 0.0034], [0.045, 0.014, 0.023, 0.0038]]) fold -= deep * Math.exp(-(((X - cx) / w) ** 2) - ((Z - cz) / 0.032) ** 2);
+      for (const c of creases) fold += c(X, Z);
       fold += 0.0005 * Math.sin(X * 47 + Z * 60) * Math.sin(X * 19 - Z * 35 + 1);
       fold *= Math.min(1, top * 1.25);
       p.setXYZ(i, X, H * (top - 0.5) + fold, Z);
@@ -1804,19 +1905,25 @@ export async function initRack(
   {
     const mouse = new THREE.Group();
     mouse.position.set(0.265, ON_MAT, 0.165);
-    mouse.rotation.y = 0.22;
+    mouse.rotation.y = 0.5;
     rig.add(mouse);
     const HALF = 0.0535;
-    /** Its outline from above: widest behind the middle, narrower in front. */
+    /**
+     * Its outline from above: full and round at the palm, a shallow waist for
+     * the thumb, and a broad front with two definite corners.
+     */
     const edge = (a: number): [number, number] => {
       const c = Math.cos(a);
       const v = Math.sin(a); // +z is the palm end
-      const z = Math.sign(v) * Math.abs(v) ** 0.86 * HALF;
+      const z = Math.sign(v) * Math.abs(v) ** (v < 0 ? 0.62 : 0.84) * HALF;
       const t = z / HALF;
-      return [Math.sign(c) * Math.abs(c) ** 0.8 * (0.0302 - 0.0042 * Math.max(0, -t) ** 1.6 - 0.001 * Math.max(0, t)), z];
+      const waist = 0.0016 * Math.exp(-(((t + 0.12) / 0.34) ** 2)) * (c < 0 ? 1.3 : 0.7);
+      return [Math.sign(c) * (Math.abs(c) ** (v < 0 ? 0.52 : 0.76) * (0.0308 - 0.0026 * Math.max(0, -t) - waist)), z];
     };
-    const rimAt = (z: number) => 0.0225 + 0.0022 * Math.cos((z / HALF - 0.2) * 2.1) - 0.0035 * Math.max(0, -z / HALF) ** 2;
-    const domeAt = (r: number, z: number) => rimAt(z) + 0.0004 + 0.0118 * Math.max(0, 1 - r ** 2.3) ** 0.86;
+    // Tall, nearly upright walls, highest at the palm; the shell over them is
+    // shallow, and falls away to the front.
+    const rimAt = (z: number) => 0.0258 + 0.0016 * Math.cos((z / HALF - 0.35) * 2) - 0.0052 * Math.max(0, -z / HALF - 0.1) ** 1.6;
+    const domeAt = (r: number, z: number) => rimAt(z) + 0.0002 + 0.0088 * Math.max(0, 1 - r ** 2.1) ** 0.9 * (1 - 0.35 * Math.max(0, -z / HALF));
     const ROUND = 96;
     const ringed = (rings: number, at: (a: number, r: number) => [number, number, number], par: (a: number, r: number, x: number, z: number) => [number, number], mat: THREE.Material, up: boolean) => {
       const pos: number[] = [];
@@ -1844,8 +1951,8 @@ export async function initRack(
       mouse.add(m);
       return m;
     };
-    const rubber = std("#323234", 0.66);
-    const satin = std("#55565a", 0.34, 0.1);
+    const rubber = std("#1f1f21", 0.74);
+    const satin = std("#303134", 0.36, 0.05);
     satin.bumpMap = blasted;
     satin.bumpScale = 0.05;
     // The walls, from the foot up to the rim and over its narrow lip.
@@ -1895,7 +2002,7 @@ export async function initRack(
           transparent: true,
           depthWrite: false,
           map: tex(256, 128, (g, w, h) => {
-            g.fillStyle = "rgba(200,202,206,0.62)";
+            g.fillStyle = "rgba(236,236,238,0.85)";
             g.font = `500 92px ${DISPLAY}`;
             g.textAlign = "center";
             g.textBaseline = "middle";
@@ -1910,6 +2017,8 @@ export async function initRack(
     mouse.add(logo);
   }
 
+  const lampAt = [0, 1].map(() => ({ value: new THREE.Vector3() })); // where the two lamps' bulbs are
+  const lensOn = { value: 1 }; // the desk lamp's brightness, for its reflection
   // ── laptop + glasses → signals ─────────────────────────────────────────
   // The silver laptop, lid shut, with a pair of black glasses resting on it.
   const lap = new THREE.Group();
@@ -1950,8 +2059,9 @@ export async function initRack(
   {
     // Black acetate glasses, folded, lying back on their arms with the
     // lenses turned up toward the chair.
-    // Polished: a tight highlight, so the rest of it stays black.
-    const frame = std("#08090a", 0.13);
+    // Polished: black, with bright glints along the edges that face the lamp.
+    const frame = std("#030304", 0.13);
+    frame.userData.shine = [0.8, 0.8]; // how much of the lamps, and of the room, it mirrors
     const LENS = { w: 0.026, h: 0.0205, x: 0.0325 };
     const gl = new THREE.Group();
     gl.position.set(-0.052, LAP_T + 0.0162, 0.068);
@@ -1971,7 +2081,31 @@ export async function initRack(
       }
       return path;
     };
-    const lensMat = track(new THREE.MeshStandardMaterial({ color: "#eaf2fb", roughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false }));
+    // The lenses only show what they reflect: a little of the room, more
+    // toward a glancing view, and the desk lamp as a smear of light.
+    const lensMat = track(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        uniforms: { uAt: lampAt[1], uOn: lensOn },
+        vertexShader: `varying vec3 vW; varying vec3 vN; void main(){
+          // Domed, so the lamp shows in them near the brow.
+          vN = normalize(mat3(modelMatrix) * normalize(vec3(position.x * 9.0, position.y * 18.0, 1.0)));
+          vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `varying vec3 vW; varying vec3 vN; uniform vec3 uAt; uniform float uOn;
+          void main(){
+            vec3 v = normalize(cameraPosition - vW);
+            vec3 n = normalize(vN) * sign(dot(vN, v));
+            float g = clamp(1.0 - dot(n, v), 0.0, 1.0);
+            float f = 0.04 + 0.96 * g * g * g * g * g;
+            float at = max(dot(reflect(-v, n), normalize(uAt - vW)), 0.0);
+            vec3 c = vec3(0.30, 0.25, 0.22) * f + vec3(1.0, 0.8, 0.56) * uOn * (0.12 * pow(at, 24.0) + 2.4 * smoothstep(0.989, 0.997, at));
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+      }),
+    );
     [-1, 1].forEach((sx, k) => {
       const rimShape = eye(new THREE.Shape(), 0, sx);
       rimShape.holes.push(eye(new THREE.Path(), 0.0021, sx));
@@ -2236,7 +2370,6 @@ export async function initRack(
   // shadows): highlights from each lamp; the picture on the monitor mirrored
   // in anything in front of it, sharp or smeared by how rough the surface is;
   // and how fine grain in cloth, leather and paint catches the light.
-  const lampAt = [0, 1].map(() => ({ value: new THREE.Vector3() }));
   const monAt = { value: new THREE.Vector3() };
   const LM_CHUNK = `
     vec3 wPos = vWPos;
@@ -2245,11 +2378,14 @@ export async function initRack(
     vec3 wV = normalize( cameraPosition - wPos );
     // Stored as a cube root, so the dark end keeps its detail.
     vec4 lm = vec4( texture2D( tLmL, vLightMapUv ).r, texture2D( tLmR, vLightMapUv ).r, texture2D( tLmM, vLightMapUv ).r, texture2D( lightMap, vLightMapUv ).r );
+    // It only has 256 steps, and on a wide smooth desk each would show as the
+    // edge of a patch: half a step of noise, finer than the eye sees, hides them.
+    lm = max( lm + ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0 * step( 0.004, lm ), 0.0 );
     lm = lm * lm * lm * uLmK;
     vec3 eL = lm.x * uLmL; vec3 eR = lm.y * uLmR; vec3 eM = lm.z * uLmM; vec3 eA = lm.w * uLmA;
     vec3 dL = normalize( uAtL - wPos ); vec3 dR = normalize( uAtR - wPos ); vec3 dM = normalize( uAtM - wPos );
     // Light that only grazes a surface must not flare on it.
-    #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 0.22 ) + m.specularColor * 2.2 ) * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
+    #define SHINE(d, m) ( min( BRDF_GGX( normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz ), geometryViewDir, normal, m ), vec3( 0.22 ) + m.specularColor * 2.2 ) * uShine.x * smoothstep( 0.0, 0.3, dot( wN, d ) ) )
     #define GRAIN(d) clamp( ( 0.35 + max( dot( wN, d ), 0.0 ) ) / ( 0.35 + max( dot( wG, d ), 0.0 ) ), 0.35, 1.8 )
     eL *= GRAIN( dL ); eR *= GRAIN( dR ); eM *= GRAIN( dM );
     // Frosted plastic: light goes in and comes out again round the edges.
@@ -2258,7 +2394,7 @@ export async function initRack(
       // The curtain hangs beside the open room, whose dusk comes in from the
       // left: it lights one flank of every fold and leaves the other in shade.
       float flank = max( 0.0, dot( wG, normalize( vec3( -0.78, 0.12, 0.62 ) ) ) );
-      irradiance += ( uLmA * 0.55 + uLmL * 0.05 + uLmR * 0.0011 ) * 0.13 * ( 0.12 + flank * flank * 0.95 ) * smoothstep( 3.4, 0.4, wPos.y );
+      irradiance += ( uLmA * 0.55 + uLmL * 0.05 + uLmR * 0.0011 ) * 0.27 * ( 0.12 + flank * flank * 0.95 ) * smoothstep( 3.4, 0.4, wPos.y );
     #endif
     {
       // Lamps: a bulb has size, so its highlight is never tighter than it is.
@@ -2277,10 +2413,10 @@ export async function initRack(
       vec3 seen = textureLod( tScr, clamp( hit, 0.01, 0.99 ), log2( max( 1.0, cone * 1150.0 ) ) ).rgb;
       float open = smoothstep( 0.0, 0.03, lm.z ) * smoothstep( 0.02, -0.12, r.z ) * step( uAtM.z, wPos.z );
       reflectedLight.directSpecular += seen * in2.x * in2.y * spread * open * uScrLevel * EnvironmentBRDF( normal, geometryViewDir, material.specularColor, 1.0, material.roughness );
-      radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * smoothstep( 0.0, 0.06, lm.w + lm.x * 0.5 + lm.z * 0.5 + 0.02 );
+      radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uShine.y * smoothstep( 0.0, 0.06, lm.w + lm.x * 0.5 + lm.z * 0.5 + 0.02 );
     }`;
   const LM_HEAD =
-    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; uniform vec4 uLmK; uniform float uFrost; varying vec3 vWPos;\n";
+    "uniform sampler2D tLmL; uniform sampler2D tLmR; uniform sampler2D tLmM; uniform sampler2D tScr; uniform vec3 uLmL; uniform vec3 uLmR; uniform vec3 uLmM; uniform vec3 uLmA; uniform vec3 uAtL; uniform vec3 uAtR; uniform vec3 uAtM; uniform vec2 uScr; uniform float uScrLevel; uniform vec4 uLmK; uniform float uFrost; uniform vec2 uShine; varying vec3 vWPos;\n";
   const scrLevel = { value: 1 };
   function bakedLight(mat: THREE.MeshStandardMaterial, atlas: number) {
     mat.lightMap = lmTex[atlas][3];
@@ -2300,6 +2436,7 @@ export async function initRack(
       shader.uniforms.uLmK = { value: new THREE.Vector4(...LM.k[atlas]) };
       shader.uniforms.uScrLevel = scrLevel;
       shader.uniforms.uFrost = { value: (mat.userData.frost as number | undefined) ?? 0 };
+      shader.uniforms.uShine = { value: new THREE.Vector2(...((mat.userData.shine as [number, number] | undefined) ?? [1, 1])) };
       shader.vertexShader = "varying vec3 vWPos;\n" + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
       if (mat.userData.sway) {
         // The curtain stirs in the draught, the hem more than the top; however
@@ -2407,7 +2544,7 @@ export async function initRack(
     return Array.from({ length: flat.length / 4 }, (_, k) => flat.slice(4 * k, 4 * k + 4) as Rect);
   };
   // Lightmap coordinates that slide as the desk rises (the wall, the curtain).
-  const sliding: { attr: THREE.BufferAttribute; base: Float32Array; perMetre: number; rows: THREE.BufferAttribute }[] = [];
+  const sliding: { attr: THREE.BufferAttribute; base: Float32Array; perMetre: number; rows: THREE.BufferAttribute; skirt: number }[] = [];
   if (!stale) {
     lit.forEach((e, i) => {
       if (e.each) return;
@@ -2428,13 +2565,17 @@ export async function initRack(
       geo.setAttribute("uv1", attr);
       e.mesh.userData.lmUv = attr;
       const rise = e.mesh.userData.lmRise as number | undefined;
-      if (rise) sliding.push({ attr, base: uv1.slice(), perMetre: (rectsOf(i)[0][3] - 2 * PAD) / LM.size / rise, rows: geo.attributes.position as THREE.BufferAttribute });
+      if (rise) sliding.push({ attr, base: uv1.slice(), perMetre: (rectsOf(i)[0][3] - 2 * PAD) / LM.size / rise, rows: geo.attributes.position as THREE.BufferAttribute, skirt: (e.mesh.userData.lmSkirt as number | undefined) ?? 0 });
     });
   }
   /** Move the wall's and curtain's light up with the desk. */
   function slideLight(y: number) {
     for (const s of sliding) {
-      for (let v = 0; v < s.attr.count; v++) if (s.rows.getY(v) > 0.01) s.attr.setY(v, s.base[2 * v + 1] + y * s.perMetre);
+      // The strip hidden by the skirting board is black. It must not be
+      // stretched out from behind it, so the foot of the wall starts higher.
+      const k = s.skirt / UNDER;
+      const foot = s.skirt ? Math.max(0, (s.skirt - k * (UNDER - y)) / (1 - k)) : 0;
+      for (let v = 0; v < s.attr.count; v++) s.attr.setY(v, s.base[2 * v + 1] + (s.rows.getY(v) > 0.01 ? y : -foot) * s.perMetre);
       s.attr.needsUpdate = true;
     }
   }
@@ -2475,9 +2616,11 @@ export async function initRack(
     monAt.value.copy(monRest).setY(monRest.y + y);
   }
   moveLights(0);
-  // How bright each source is at full, and its colour.
-  const GAIN = [5.4, 680, 2.6, 7.5];
-  const TINT = [new THREE.Color(1, 0.615, 0.33), new THREE.Color(1, 0.61, 0.32), new THREE.Color(0.7, 0.8, 0.95), new THREE.Color(1, 0.89, 0.87)];
+  // How bright each source is at full, and its colour. Set by measuring the
+  // photographs of the desk: orange light near the lamps, and a dusk in the
+  // rest of the room that is nearer mauve than brown.
+  const GAIN = [5.2, 640, 2.5, 13.5];
+  const TINT = [new THREE.Color(1, 0.515, 0.21), new THREE.Color(1, 0.505, 0.2), new THREE.Color(0.72, 0.79, 0.95), new THREE.Color(1, 0.745, 0.78)];
   const DAYLIGHT = new THREE.Color(1, 0.97, 0.92);
   // A filament coming up or dying away is orange before it is yellow.
   const EMBER = new THREE.Color(1, 0.4, 0.09);
@@ -2746,12 +2889,26 @@ export async function initRack(
   const lens = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, tGlow: { value: null } },
     vertexShader: VERT,
+    // Bright light keeps its colour, as it does in the photographs: lamplight on
+    // a white desk is orange right up to the lamp. (The usual "neutral" curve
+    // turns it pale.) Below that nothing is changed, so the picture on the
+    // monitor looks as it should. Only the bulbs themselves burn out to white.
     fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tGlow; varying vec2 vUv;
+      vec3 film(vec3 c){
+        float low = min(c.r, min(c.g, c.b));
+        float peak = max(c.r, max(c.g, c.b));
+        // Darken the shadows without colouring them: black things stay black.
+        c *= 1.0 - (low < 0.08 ? low - 6.25 * low * low : 0.04) / max(peak, 0.0001);
+        peak = max(c.r, max(c.g, c.b));
+        if (peak < 0.74) return c;
+        float soft = 1.0 - 0.0676 / (peak - 0.48);
+        c *= soft / peak;
+        return mix(c, vec3(soft), 1.0 - 1.0 / (0.045 * (peak - soft) + 1.0) + 0.8 * smoothstep(4.5, 8.0, peak));
+      }
       void main(){
         // To the screen's colours first, then the finishing, all in one pass.
         vec4 glow = texture2D(tGlow, vUv);
-        gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb + glow.rgb * glow.a, 1.0);
-        #include <tonemapping_fragment>
+        gl_FragColor = vec4(film(texture2D(tDiffuse, vUv).rgb + glow.rgb * glow.a), 1.0);
         #include <colorspace_fragment>
         vec4 c = gl_FragColor;
         vec2 d = vUv - 0.5;
@@ -3266,9 +3423,11 @@ export async function initRack(
     setLight(L, R, S, day);
     scene.environmentIntensity = 0.1 + 0.3 * L + 0.25 * R + day * 0.25;
     shadeMat.uniforms.uL.value = L;
+    lensOn.value = R;
+    bars.material.color.setScalar(2.4 * (1 - day));
     shadeMat.uniforms.uRoom.value = 0.05 + 0.1 * R + day * 0.45;
     bulbLMat.color.setRGB(0.16 + 1.7 * L, 0.14 + 1.2 * L * (0.5 + 0.5 * L), 0.1 + 0.5 * L * L);
-    bulbRMat.color.setRGB(0.2 + 1.9 * R, 0.18 + 1.3 * R * (0.5 + 0.5 * R), 0.14 + 0.5 * R * R);
+    bulbRMat.color.setRGB(0.2 + 9.5 * R, 0.18 + 7.4 * R * (0.5 + 0.5 * R), 0.14 + 4.6 * R * R);
     if (!reduced && waveAt === 99 && room > 1.7) waveAt = room;
 
     // The photograph lives, except while the desktop is laid over it.
