@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" width="920" height="600" role="img" aria-labelledby="t d">
+<title id="t">One request through Datasette, with the five files in reading order</title>
+<desc id="d">Architecture diagram from the real run on Datasette 0.65.7. The request GET /demo/books.json enters at app.py line 1417, where the router matches the URL. views/base.py line 363 calls the view. views/table.py line 464 builds the SQL. database.py line 214 hands the query to a worker thread, which runs it in SQLite. The rows go back to views/base.py line 427, which calls renderer.py line 29 to make the JSON. Reading order: renderer.py first, then views/base.py, views/table.py, database.py, and tests/test_table_api.py. app.py was left off the list.</desc>
+<rect width="920" height="600" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">One request, five files: the tour of Datasette 0.65.7</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Green numbers are the reading order the tour gave for a ticket about table JSON</text>
+
+<rect x="30" y="100" width="250" height="100" rx="10" fill="#141b24" stroke="#8b98a8" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="48" y="130" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">app.py:1417</text>
+<text x="48" y="156" fill="#8b98a8" font-size="14">matches the URL to a view</text>
+<text x="48" y="180" fill="#f5b14c" font-size="14">left off the reading list</text>
+<text x="30" y="226" fill="#6cb6ff" font-size="14" font-family="ui-monospace, monospace">GET /demo/books.json</text>
+
+<line x1="280" y1="150" x2="325" y2="150" stroke="#6cb6ff" stroke-width="2"/><path d="M325 144 L335 150 L325 156 Z" fill="#6cb6ff"/>
+
+<rect x="335" y="100" width="250" height="100" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<circle cx="558" cy="125" r="15" fill="#5fd38d"/><text x="558" y="131" fill="#0d1218" font-size="16" font-weight="700" text-anchor="middle">2</text>
+<text x="353" y="130" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">views/base.py</text>
+<text x="353" y="156" fill="#8b98a8" font-size="14">:363 asks the view for data</text>
+<text x="353" y="180" fill="#8b98a8" font-size="14">:427 calls the renderer</text>
+
+<line x1="585" y1="135" x2="630" y2="135" stroke="#6cb6ff" stroke-width="2"/><path d="M630 129 L640 135 L630 141 Z" fill="#6cb6ff"/>
+<line x1="640" y1="170" x2="595" y2="170" stroke="#5fd38d" stroke-width="2"/><path d="M595 164 L585 170 L595 176 Z" fill="#5fd38d"/>
+
+<rect x="640" y="100" width="250" height="100" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<circle cx="863" cy="125" r="15" fill="#5fd38d"/><text x="863" y="131" fill="#0d1218" font-size="16" font-weight="700" text-anchor="middle">3</text>
+<text x="658" y="130" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">views/table.py</text>
+<text x="658" y="156" fill="#8b98a8" font-size="14">:464 builds the SQL</text>
+<text x="658" y="180" fill="#8b98a8" font-size="14">:787 builds the JSON keys</text>
+
+<line x1="735" y1="200" x2="735" y2="260" stroke="#6cb6ff" stroke-width="2"/><path d="M729 260 L735 270 L741 260 Z" fill="#6cb6ff"/>
+<line x1="795" y1="270" x2="795" y2="210" stroke="#5fd38d" stroke-width="2"/><path d="M789 210 L795 200 L801 210 Z" fill="#5fd38d"/>
+<text x="723" y="240" fill="#6cb6ff" font-size="14" text-anchor="end">SQL</text><text x="807" y="240" fill="#5fd38d" font-size="14">rows</text>
+
+<rect x="640" y="270" width="250" height="100" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<circle cx="863" cy="295" r="15" fill="#5fd38d"/><text x="863" y="301" fill="#0d1218" font-size="16" font-weight="700" text-anchor="middle">4</text>
+<text x="658" y="300" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">database.py</text>
+<text x="658" y="326" fill="#8b98a8" font-size="14">:214 hands off to a thread</text>
+<text x="658" y="350" fill="#8b98a8" font-size="14">:238 runs it in SQLite</text>
+
+<line x1="460" y1="200" x2="460" y2="260" stroke="#5fd38d" stroke-width="2"/><path d="M454 260 L460 270 L466 260 Z" fill="#5fd38d"/>
+<text x="472" y="240" fill="#5fd38d" font-size="14">data</text>
+
+<rect x="335" y="270" width="250" height="100" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<circle cx="558" cy="295" r="15" fill="#5fd38d"/><text x="558" y="301" fill="#0d1218" font-size="16" font-weight="700" text-anchor="middle">1</text>
+<text x="353" y="300" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">renderer.py</text>
+<text x="353" y="326" fill="#8b98a8" font-size="14">:29 turns the data into</text>
+<text x="353" y="350" fill="#8b98a8" font-size="14">the JSON response</text>
+<line x1="335" y1="320" x2="290" y2="320" stroke="#5fd38d" stroke-width="2"/><path d="M290 314 L280 320 L290 326 Z" fill="#5fd38d"/>
+<text x="268" y="315" fill="#5fd38d" font-size="14" text-anchor="end">200, 2 rows,</text>
+<text x="268" y="336" fill="#5fd38d" font-size="14" text-anchor="end">"next": "2"</text>
+
+<rect x="30" y="410" width="860" height="70" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<circle cx="863" cy="435" r="15" fill="#5fd38d"/><text x="863" y="441" fill="#0d1218" font-size="16" font-weight="700" text-anchor="middle">5</text>
+<text x="48" y="440" fill="#e6ebf2" font-size="16" font-family="ui-monospace, monospace">tests/test_table_api.py</text>
+<text x="48" y="464" fill="#8b98a8" font-size="14">shows the JSON the project expects</text>
+
+<text x="30" y="528" fill="#e6ebf2" font-size="16" font-weight="600">547 lines to read first, out of 38,278 lines of Python in the release</text>
+<rect x="30" y="546" width="860" height="16" rx="4" fill="#2a3441"/>
+<rect x="30" y="546" width="12.3" height="16" rx="4" fill="#5fd38d"/>
+</g>
+</svg>
