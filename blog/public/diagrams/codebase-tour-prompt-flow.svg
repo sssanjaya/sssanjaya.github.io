@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 600" width="920" height="600" role="img" aria-labelledby="t d">
+<title id="t">How the Codebase in an Hour prompt runs</title>
+<desc id="d">Flow diagram. An unfamiliar repo and a first task go in. The prompt asks what you will work on and what you already know, finds the entry point, traces one real request to the data and back, and picks five files. It then runs the request for real and corrects the trace if it was wrong. The tour that comes out holds the path, the five files, tested commands, traps, a first safe change, and questions for a teammate, and ends with one action to do now.</desc>
+<rect width="920" height="600" fill="#0d1218"/>
+<g font-family="ui-sans-serif, system-ui, sans-serif">
+<text x="30" y="42" fill="#e6ebf2" font-size="21" font-weight="600">Codebase in an Hour: follow one request, not the folder list</text>
+<text x="30" y="68" fill="#8b98a8" font-size="15">Reading makes the claim, running tests it, and only then is the tour written</text>
+
+<rect x="30" y="100" width="260" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="48" y="130" fill="#6cb6ff" font-size="17" font-weight="600">A new repo</text>
+<text x="48" y="155" fill="#8b98a8" font-size="14">asks: what is your first task,</text>
+<text x="48" y="176" fill="#8b98a8" font-size="14">and what do you already know</text>
+
+<line x1="290" y1="148" x2="320" y2="148" stroke="#8b98a8" stroke-width="2"/><path d="M320 142 L330 148 L320 154 Z" fill="#8b98a8"/>
+<rect x="330" y="100" width="260" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="348" y="130" fill="#6cb6ff" font-size="17" font-weight="600">Find the entry point</text>
+<text x="348" y="155" fill="#8b98a8" font-size="14">from the build file to the first</text>
+<text x="348" y="176" fill="#8b98a8" font-size="14">line of project code that runs</text>
+
+<line x1="590" y1="148" x2="620" y2="148" stroke="#8b98a8" stroke-width="2"/><path d="M620 142 L630 148 L620 154 Z" fill="#8b98a8"/>
+<rect x="630" y="100" width="260" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="648" y="130" fill="#6cb6ff" font-size="17" font-weight="600">Trace one request</text>
+<text x="648" y="155" fill="#8b98a8" font-size="14">to the data and back, each hop</text>
+<text x="648" y="176" fill="#8b98a8" font-size="14">with a file and a line</text>
+
+<line x1="760" y1="196" x2="760" y2="236" stroke="#8b98a8" stroke-width="2"/><path d="M754 236 L760 246 L766 236 Z" fill="#8b98a8"/>
+<rect x="630" y="246" width="260" height="96" rx="10" fill="#141b24" stroke="#6cb6ff" stroke-width="2"/>
+<text x="648" y="276" fill="#6cb6ff" font-size="17" font-weight="600">Pick five files</text>
+<text x="648" y="301" fill="#8b98a8" font-size="14">a sixth gets in only if</text>
+<text x="648" y="322" fill="#8b98a8" font-size="14">another one goes out</text>
+
+<line x1="630" y1="294" x2="600" y2="294" stroke="#8b98a8" stroke-width="2"/><path d="M600 288 L590 294 L600 300 Z" fill="#8b98a8"/>
+<rect x="330" y="246" width="260" height="96" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="348" y="276" fill="#f5b14c" font-size="17" font-weight="600">Run it for real</text>
+<text x="348" y="301" fill="#8b98a8" font-size="14">asks first, then sends the same</text>
+<text x="348" y="322" fill="#8b98a8" font-size="14">request and runs one test</text>
+<path d="M460 246 L460 221 L700 221 L700 208" fill="none" stroke="#f5b14c" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M694 208 L700 198 L706 208 Z" fill="#f5b14c"/>
+<text x="475" y="214" fill="#f5b14c" font-size="14">wrong trace gets fixed</text>
+
+<line x1="330" y1="294" x2="300" y2="294" stroke="#8b98a8" stroke-width="2"/><path d="M300 288 L290 294 L300 300 Z" fill="#8b98a8"/>
+<rect x="30" y="246" width="260" height="96" rx="10" fill="#141b24" stroke="#f5b14c" stroke-width="2"/>
+<text x="48" y="276" fill="#f5b14c" font-size="17" font-weight="600">Reread it cold</text>
+<text x="48" y="301" fill="#8b98a8" font-size="14">opens every reference again,</text>
+<text x="48" y="322" fill="#8b98a8" font-size="14">cuts what it cannot point to</text>
+
+<line x1="160" y1="342" x2="160" y2="382" stroke="#8b98a8" stroke-width="2"/><path d="M154 382 L160 392 L166 382 Z" fill="#8b98a8"/>
+<rect x="30" y="392" width="860" height="160" rx="10" fill="#141b24" stroke="#5fd38d" stroke-width="2"/>
+<text x="48" y="424" fill="#5fd38d" font-size="17" font-weight="600">A two-page tour</text>
+<g font-size="15" fill="#e6ebf2">
+<text x="48" y="458">One request, end to end</text><text x="348" y="458">Commands that were run</text><text x="648" y="458">First safe change</text>
+<text x="48" y="506">Five files, in reading order</text><text x="348" y="506">Up to three traps</text><text x="648" y="506">Questions for a teammate</text>
+</g>
+<g font-size="14" fill="#8b98a8">
+<text x="48" y="479">how the code fits together</text><text x="348" y="479">with the result seen</text><text x="648" y="479">small, tested, easy to undo</text>
+<text x="48" y="527">where to look</text><text x="348" y="527">what would mislead you</text><text x="648" y="527">what the code cannot say</text>
+</g>
+<text x="890" y="580" fill="#5fd38d" font-size="14" font-weight="600" text-anchor="end">ends with: Do This Now</text>
+</g>
+</svg>
